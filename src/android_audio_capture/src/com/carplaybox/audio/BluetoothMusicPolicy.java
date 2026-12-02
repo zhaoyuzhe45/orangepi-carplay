@@ -1,21 +1,28 @@
 package com.carplaybox.audio;
 
-/** Playback, rather than pairing/connection, owns music priority. Android PlaybackState values. */
+/** UI state only. The phone never pauses or promotes itself above an active local player. */
 final class BluetoothMusicPolicy {
-    private boolean playing;
+    // Only an explicit, recently requested route change can pause local sessions.
+    static final class Activation {
+        private long deadline=-1;
+        void request(boolean enabled,long now){deadline=enabled?now+30000:-1;}
+        boolean takePause(boolean connected,long now){
+            if(deadline<0 || now>deadline){deadline=-1;return false;}
+            if(!connected)return false;
+            deadline=-1;return true;
+        }
+    }
+    private boolean playing,streamOnly;
+    private long streamAt=-1;
     boolean playing(){return playing;}
-    boolean update(boolean connected,int state,long now) {
-        return update(connected,state,null,now);
-    }
-    boolean update(boolean connected,int state,Boolean streaming,long now) {
-        boolean next=connected && (streaming!=null?streaming:(state==3 || state==4 || state==5));
-        boolean started=next && !playing;playing=next;return started;
-    }
-    static boolean shouldPause(String pkg,int state) {
-        if(state!=3 && state!=4 && state!=5)return false;
-        return !"com.android.bluetooth".equals(pkg) && !"com.carplaybox.audio".equals(pkg) &&
-            !"cn.audi.knobmap.amap1".equals(pkg) && !"com.autonavi.amapauto".equals(pkg) &&
-            !"com.baidu.naviauto".equals(pkg) && !"com.baidu.BaiduMap.auto".equals(pkg) &&
-            !"com.tencent.wecarnavi".equals(pkg);
+    boolean streamOnly(){return streamOnly;}
+    void update(boolean connected,int state,Boolean streaming,boolean named,long now){
+        boolean play=state==3 || state==4 || state==5;
+        if(!connected || (streaming==null?!play:!streaming)){
+            streamAt=-1;playing=streamOnly=false;return;
+        }
+        if(streamAt<0)streamAt=now;
+        playing=(named && play) || now-streamAt>=2500;
+        streamOnly=playing && !(named && play);
     }
 }

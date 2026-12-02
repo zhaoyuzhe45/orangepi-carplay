@@ -9,11 +9,12 @@ final class BluetoothCalls {
         private long next,delay=5000,attemptAt=-1,connectedAt=-1;
         private int lastState,fastFailures;
         private boolean paused;
+        private long nextMediaProbe=-1;
         Reconnect() { this(false); }
         Reconnect(boolean paused) { this.paused=paused; }
         boolean paused() { return paused; }
         void reset() {
-            next=0;delay=5000;attemptAt=connectedAt=-1;lastState=fastFailures=0;paused=false;
+            next=0;delay=5000;attemptAt=connectedAt=-1;lastState=fastFailures=0;paused=false;nextMediaProbe=-1;
         }
         // Android connection states: disconnected=0, connecting=1, connected=2, disconnecting=3.
         void observe(int state,long now) {
@@ -35,6 +36,15 @@ final class BluetoothCalls {
                 if(++fastFailures>=3)paused=true;
             } else fastFailures=0; // A radio timeout is not evidence of remote rejection.
             attemptAt=-1;
+        }
+        // Unlike HFP, the phone does not signal when its media switch is re-enabled.
+        // Keep a rejected A2DP connection quiet, but allow one probe every two minutes.
+        boolean dueMedia(boolean linked,int state,long now){
+            observe(state,now);
+            if(!paused){nextMediaProbe=-1;return due(true,state,now);}
+            if(nextMediaProbe<0)nextMediaProbe=now+120000;
+            if(!linked || state!=0 || now<nextMediaProbe)return false;
+            nextMediaProbe=now+120000;attemptAt=now;return true;
         }
         boolean due(boolean enabled,int state,long now) {
             observe(state,now);

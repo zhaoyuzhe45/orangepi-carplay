@@ -2,7 +2,7 @@
 
 包名 `com.carplaybox.audio`；独立电话 UI 为 `com.carplaybox.phone`，通过同签名 Provider 使用本包的 HFP/PBAP 后台。
 
-独立音乐 UI 为 `com.carplaybox.music`，共享蓝牙媒体会话令牌。`BluetoothMusicBridge` 以实际 A2DP 流状态协调短视频和音乐，手机播放时暂停其他活动音乐会话；CarPlay 与 UI 使用同一状态。HFP 连接遭手机连续拒绝后暂停自动重试，手动连接可恢复；A2DP 不依赖电话权限。新增声音路径仍需车机听测。
+独立音乐 UI 为 `com.carplaybox.music`，共享蓝牙媒体会话令牌。`BluetoothMusicBridge` 单独管理 A2DP 的输入连接策略；只在 UI 显式激活并及时连上时通知本地播放器暂停一次，通知音和后台重连不会触发。停用时拒绝媒体连接，不改 HFP/PBAP。选定的已配对手机可单独重连通讯录，手机需允许共享联系人。没有播放状态的持续音频可显示为手机音频，CarPlay 优先保留正在播放的本地歌曲。HFP 连接遭手机连续拒绝后暂停自动重试，手动连接可恢复；A2DP 不依赖电话权限。
 
 | 实现 | 职责 |
 |---|---|

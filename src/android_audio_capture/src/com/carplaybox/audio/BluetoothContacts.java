@@ -34,14 +34,20 @@ final class BluetoothContacts implements AutoCloseable {
         }
         public void onServiceDisconnected(int type) { profileReady=false;status="通讯录蓝牙服务已断开，等待恢复"; }
     };
+    private static boolean eligible(PhoneState phone,String device) {
+        if(phone==null)return false;
+        for(PhoneState.Device paired:phone.phones) {
+            if(paired.address.equals(device))return PhoneContacts.autoTarget(device,phone.selected,true,
+                    SystemClock.uptimeMillis()-phone.sampled);
+        }
+        return false;
+    }
     /** Called by the boot-started service, even when no phone Activity is open. */
     void update(PhoneState phone) {
         if(!running)return;
         String selected=phone==null?"":phone.selected;
         long now=SystemClock.elapsedRealtime();
-        boolean connected=phone!=null && PhoneContacts.autoTarget(selected,phone.selected,phone.connected,SystemClock.uptimeMillis()-phone.sampled);
-        if(!connected) {
-            automatic.due(selected,false,0,now);
+        if(!eligible(phone,selected)) {
             if(!pendingManual)pending="";
             return;
         }
@@ -67,8 +73,8 @@ final class BluetoothContacts implements AutoCloseable {
         PhoneState phone=BluetoothCallBridge.current()==null?null:BluetoothCallBridge.current().state();
         if(!running || adapter==null || !adapter.isEnabled())return status="请先开启蓝牙";
         if(phone==null || device.isEmpty() || !phone.selected.equals(device))return status="请先在拨号页面选择手机";
-        if(!manual && !PhoneContacts.autoTarget(device,phone.selected,phone.connected,SystemClock.uptimeMillis()-phone.sampled))
-            return status="等待手机连接后自动同步通讯录";
+        if(!manual && !eligible(phone,device))
+            return status="等待已配对手机的蓝牙状态更新";
         try {
             BluetoothDevice d=adapter.getRemoteDevice(device);
             if(d.getBondState()!=BluetoothDevice.BOND_BONDED)return status="请先配对手机";

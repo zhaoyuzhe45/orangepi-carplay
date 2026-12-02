@@ -32,6 +32,22 @@ if($LASTEXITCODE){throw 'Bluetooth decode failed'}
 if($LASTEXITCODE){throw 'Bluetooth focus patch failed'}
 & $python "$root/scripts/patch-bluetooth-stream.py" "$work/smali/com/android/bluetooth/a2dpsink"
 if($LASTEXITCODE){throw 'Bluetooth stream patch failed'}
+& $python "$root/scripts/patch-bluetooth-pbap.py" "$work/smali/com/android/bluetooth/pbapclient"
+if($LASTEXITCODE){throw 'PBAP account guard patch failed'}
+# Merge our Java gate into the existing primary dex before platform signing.
+$classes=Join-Path $work 'gate-classes';$dex=Join-Path $work 'gate-dex';$smali=Join-Path $work 'gate-smali'
+New-Item -ItemType Directory $classes,$dex | Out-Null
+$jar=Join-Path $sdk 'platforms/android-30/android.jar'
+& (Join-Path (Get-BoxJavaHome) 'bin/javac.exe') -encoding UTF-8 -source 8 -target 8 -cp $jar -d $classes @(Get-ChildItem "$root/system-patch/bluetooth-music/java/*.java" | ForEach-Object FullName)
+if($LASTEXITCODE){throw 'Gate compilation failed'}
+& "$bt/d8.bat" --min-api 27 --lib $jar --output $dex @(Get-ChildItem $classes -Recurse -Filter '*.class' | ForEach-Object FullName)
+if($LASTEXITCODE){throw 'Gate DEX creation failed'}
+Copy-Item "$work/AndroidManifest.xml" $dex
+& (Join-Path (Get-BoxJavaHome) 'bin/jar.exe') cf "$work/gate-input.apk" -C $dex classes.dex -C $dex AndroidManifest.xml
+if($LASTEXITCODE){throw 'Gate packaging failed'}
+& $java -jar $ApktoolJar d -r "$work/gate-input.apk" -o $smali
+if($LASTEXITCODE){throw 'Gate disassembly failed'}
+Copy-Item "$smali/smali/com/carplaybox" "$work/smali/com/" -Recurse
 & $java -jar $ApktoolJar b $work -o "$out/unsigned.apk"
 if($LASTEXITCODE){throw 'Bluetooth assembly failed'}
 & "$bt/zipalign.exe" -f 4 "$out/unsigned.apk" "$out/aligned.apk"

@@ -4,21 +4,28 @@ import java.util.*;
 import java.text.Collator;
 
 final class PhoneContacts {
-    /** Bounded PBAP requests per HFP session; never reset an active transfer. */
+    /** Retry the selected phone even if it returns after a long absence. Times are monotonic. */
     static final class AutoSync {
+        private static final long[] RETRY_DELAYS_MS={5000,15000,120000};
         private String device="";
         private int attempts;
         private long next;
-        boolean due(String selected,boolean connected,int state,long now) {
-            if(!connected || selected==null || selected.isEmpty()) { device="";attempts=0;next=0;return false; }
+        boolean due(String selected,boolean eligible,int state,long now) {
+            if(!eligible || selected==null || selected.isEmpty()) return false;
             if(!device.equals(selected)) { device=selected;attempts=0;next=0; }
-            if(state!=0 || attempts>=3 || now<next)return false;
-            attempts++;next=now+(attempts==1?5000:15000);return true;
+            if(state==2) {
+                attempts=0;
+                next=Math.min(next,now+5000);
+            }
+            if(state!=0 || now<next)return false;
+            next=now+RETRY_DELAYS_MS[attempts];
+            attempts=Math.min(attempts+1,RETRY_DELAYS_MS.length-1);
+            return true;
         }
         void manual(String selected,long now) { device=selected;attempts=0;next=now+30000; }
     }
-    static boolean autoTarget(String requested,String selected,boolean connected,long age) {
-        return connected && requested!=null && !requested.isEmpty() && requested.equals(selected) && age>=0 && age<=5000;
+    static boolean autoTarget(String requested,String selected,boolean bonded,long age) {
+        return bonded && requested!=null && !requested.isEmpty() && requested.equals(selected) && age>=0 && age<=5000;
     }
     static final class Entry {
         final String name,number;

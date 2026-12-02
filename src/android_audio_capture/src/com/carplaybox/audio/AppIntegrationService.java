@@ -86,11 +86,16 @@ public final class AppIntegrationService extends Service {
         return START_STICKY;
     }
     private static int rank(MediaController candidate) {
+        BluetoothMusicBridge music=BluetoothMusicBridge.current();
+        if("com.android.bluetooth".equals(candidate.getPackageName()) && (music==null || !music.isConnected()))return 0;
         PlaybackState p=BluetoothMusicBridge.playback(candidate);
         if(p==null)return candidate.getMetadata()!=null?1:0;
         switch(p.getState()) {
             case PlaybackState.STATE_PLAYING:case PlaybackState.STATE_FAST_FORWARDING:
-            case PlaybackState.STATE_REWINDING:return "com.android.bluetooth".equals(candidate.getPackageName()) && BluetoothMusicBridge.playing()?120:100;
+            case PlaybackState.STATE_REWINDING:
+                BluetoothMusicBridge bt=BluetoothMusicBridge.current();
+                if("com.android.bluetooth".equals(candidate.getPackageName()) && bt!=null && bt.isPlaying())return 90;
+                return 100;
             case PlaybackState.STATE_BUFFERING:case PlaybackState.STATE_CONNECTING:return 80;
             case PlaybackState.STATE_PAUSED:return 50;
             default:return candidate.getMetadata()!=null?10:0;

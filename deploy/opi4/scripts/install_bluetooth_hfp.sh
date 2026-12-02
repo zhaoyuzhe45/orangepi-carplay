@@ -33,6 +33,8 @@ sync
 pm enable com.android.bluetooth/.a2dpsink.A2dpSinkService
 pm enable com.android.bluetooth/.avrcpcontroller.AvrcpControllerService
 pm enable com.android.bluetooth/.a2dpsink.mbs.A2dpMediaBrowserService
+pm disable com.android.bluetooth/.hid.HidDevService
 pm enable com.android.bluetooth/.hfpclient.HeadsetClientService
+pm enable com.android.bluetooth/.pbapclient.AuthenticationService
 pm enable com.android.bluetooth/.pbapclient.PbapClientService
 echo 'HFP/A2DP Sink overlay installed. Reboot for resource/profile rescan.'

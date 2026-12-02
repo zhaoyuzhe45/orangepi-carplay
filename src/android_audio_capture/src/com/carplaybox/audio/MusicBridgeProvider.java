@@ -11,9 +11,14 @@ public final class MusicBridgeProvider extends ContentProvider {
     @Override public Bundle call(String method,String arg,Bundle extras) {
         getContext().enforceCallingOrSelfPermission("com.carplaybox.audio.permission.PHONE_BRIDGE","Private music bridge");
         if("start".equals(method)){new Handler(Looper.getMainLooper()).post(()->CarPlayServices.start(getContext()));return new Bundle();}
+        if("activate".equals(method) || "deactivate".equals(method)){
+            BluetoothMusicBridge b=BluetoothMusicBridge.current();Bundle out=new Bundle();
+            boolean ready=b!=null && b.selectMedia("activate".equals(method));if(b==null)new Handler(Looper.getMainLooper()).post(()->CarPlayServices.start(getContext()));
+            out.putBoolean("ready",ready);return out;
+        }
         if(!"state".equals(method))throw new IllegalArgumentException("Unknown music request");
         Bundle out=new Bundle();BluetoothMusicBridge b=BluetoothMusicBridge.current();
-        if(b!=null){out.putBoolean("connected",b.isConnected());out.putString("phone",b.phoneName());
+        if(b!=null){out.putBoolean("enabled",b.isEnabled());out.putBoolean("hasPhone",b.hasPhone());out.putInt("linkState",b.linkState());out.putBoolean("connected",b.isConnected());out.putString("phone",b.phoneName());
             out.putBoolean("playing",b.isPlaying());out.putBoolean("streamOnly",b.isStreamOnly());
             MediaController controller=b.controller();if(controller!=null)out.putParcelable("token",controller.getSessionToken());}
         return out;

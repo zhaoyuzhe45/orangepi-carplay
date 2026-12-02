@@ -31,4 +31,10 @@ mv "$TARGET.new" "$TARGET"
 restorecon "$TARGET"
 printf '%s\n' "$EXPECTED" > "$BACKUP/installed.sha256"
 sync
-echo 'Bluetooth music focus and stream state installed; restart Bluetooth or reboot.'
+# Replacing a system APK directly bypasses PackageManager's dexopt on Oreo.
+# An adapter toggle alone can leave the old VDEX mapped in the running process.
+result=$(cmd package compile -m speed -f com.android.bluetooth) && [ "$result" = Success ] || {
+    echo "Bluetooth APK replaced, but ART refresh failed: $result" >&2
+    exit 1
+}
+echo 'Bluetooth APK and ART cache updated. Restart the Bluetooth process or reboot before testing.'

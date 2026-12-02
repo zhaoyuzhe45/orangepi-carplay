@@ -69,6 +69,7 @@ final class BluetoothMusicBridge implements AutoCloseable {
         prefs=context.getSharedPreferences("carplay_bluetooth_music",0);
         phonePrefs=context.getSharedPreferences("carplay_bluetooth",0);
         selected=phonePrefs.getString("phone","");
+        enabled=!selected.isEmpty() && selected.equals(prefs.getString("active_phone",""));
         savedPause=selected.equals(prefs.getString("reconnect_phone","")) && prefs.getBoolean("reconnect_paused",false);
         reconnect=new BluetoothCalls.Reconnect(savedPause);
     }
@@ -78,7 +79,8 @@ final class BluetoothMusicBridge implements AutoCloseable {
             adapter=BluetoothAdapter.getDefaultAdapter();
             IntentFilter f=new IntentFilter(CONNECTION);
             f.addAction(STREAM);
-            context.registerReceiver(events,f,"android.permission.BLUETOOTH",handler);registered=true;
+            context.registerReceiver(events,f,"android.permission.BLUETOOTH",handler);
+            registered=true;
             poll.run();
         });
     }
@@ -86,11 +88,11 @@ final class BluetoothMusicBridge implements AutoCloseable {
         @Override public void onServiceConnected(int type,BluetoothProfile value) {
             handler.post(()->{
                 if(!running){adapter.closeProfileProxy(SINK,value);return;}
-                profile=value;requested=false;tick();
+                profile=value;priorityCheck=-10000;requested=false;tick();
             });
         }
         @Override public void onServiceDisconnected(int type) {
-            handler.post(()->{mediaConnected=false;setPlayback(false,0);}); // Proxy handles framework rebind.
+            handler.post(()->{mediaConnected=false;linkState=0;priorityCheck=-10000;setPlayback(false,0);}); // Proxy handles framework rebind.
         }
     };
     private final BroadcastReceiver events=new BroadcastReceiver() {
@@ -112,7 +114,7 @@ final class BluetoothMusicBridge implements AutoCloseable {
     };
     private final MediaController.Callback mediaEvents=new MediaController.Callback() {
         @Override public void onPlaybackStateChanged(PlaybackState state) {
-            if(state!=null)setPlayback(connected(),state.getState());
+            if(state!=null)setPlayback(enabled && connected(),state.getState());
         }
         @Override public void onSessionDestroyed(){controller=null;setPlayback(false,0);}
     };
@@ -123,21 +125,63 @@ final class BluetoothMusicBridge implements AutoCloseable {
             streaming=(Boolean)profile.getClass().getMethod("isA2dpPlaying",BluetoothDevice.class).invoke(profile,adapter.getRemoteDevice(selected));
         }catch(Exception unavailable){/* Older profiles fall back to AVRCP. */}
         boolean before=phonePlaying;
-        boolean started=policy.update(connected,state,streaming,SystemClock.elapsedRealtime());
+        MediaMetadata m=connected && controller!=null?controller.getMetadata():null;
+        boolean named=m!=null && !metadataText(m.getString(MediaMetadata.METADATA_KEY_TITLE)).isEmpty();
+        policy.update(connected,state,streaming,named,SystemClock.elapsedRealtime());
         phonePlaying=policy.playing();
-        streamOnly=phonePlaying && state!=3 && state!=4 && state!=5;
+        streamOnly=policy.streamOnly();
         if(before!=phonePlaying)Log.i(TAG,"Playback="+phonePlaying+" stream="+streaming+" avrcp="+state);
-        if(!started)return;
-        // The firmware sink requests focus when remote audio starts. Do not echo PLAY:
-        // doing so can race a user's PAUSE or start playback again after focus loss.
-        try {
-            for(MediaController other:context.getSystemService(MediaSessionManager.class).getActiveSessions(null)) {
-                PlaybackState s=other.getPlaybackState();
-                if(s!=null && BluetoothMusicPolicy.shouldPause(other.getPackageName(),s.getState()))
-                    other.getTransportControls().pause();
+    }
+    private long linkCheckedAt=-10000,priorityCheck=-10000,disconnectAt=-10000;
+    private boolean linked;
+    private final BluetoothMusicPolicy.Activation activation=new BluetoothMusicPolicy.Activation();
+    private volatile boolean enabled;
+    private volatile int linkState;
+    boolean isEnabled(){return enabled;}
+    int linkState(){return linkState;}
+    boolean hasPhone(){return !phonePrefs.getString("phone","").isEmpty();}
+    boolean selectMedia(boolean on){
+        Handler h=handler;String target=phonePrefs.getString("phone","");
+        if(h==null || !running || target.isEmpty())return false;
+        return h.post(()->{
+            if(!running || !target.equals(phonePrefs.getString("phone","")))return;
+            selectPhone(target);
+            if(on && enabled && connected())return;
+            long now=SystemClock.elapsedRealtime();
+            enabled=on;prefs.edit().putString("active_phone",on?target:"").apply();
+            activation.request(on,now);priorityCheck=disconnectAt=-10000;
+            reconnect.reset();savePause();tick();
+        });
+    }
+    private void selectPhone(String next){
+        if(selected.equals(next))return;
+        activation.request(false,0);setPlayback(false,0);mediaConnected=false;linkState=0;phoneName="";
+        selected=next;enabled=!next.isEmpty() && next.equals(prefs.getString("active_phone",""));
+        linkCheckedAt=priorityCheck=disconnectAt=-10000;linked=false;reconnect.reset();savePause();
+    }
+    private void pauseLocalPlayers(){
+        try{
+            for(MediaController other:context.getSystemService(MediaSessionManager.class).getActiveSessions(null)){
+                if(BT.equals(other.getPackageName()))continue;
+                try{PlaybackState s=other.getPlaybackState();if(s!=null && (avrcpPlaying(s) || s.getState()==PlaybackState.STATE_BUFFERING)){
+                    other.getTransportControls().pause();Log.i(TAG,"User activated phone media; paused "+other.getPackageName());
+                }}catch(RuntimeException gone){Log.w(TAG,"Local media session disappeared");}
             }
-            Log.i(TAG,"Phone music started; paused competing music sessions");
-        }catch(RuntimeException e){Log.w(TAG,"Music session arbitration unavailable: "+e.getClass().getSimpleName());}
+        }catch(RuntimeException e){Log.w(TAG,"Cannot query local players",e);}
+    }
+    // Oreo's A2DP Sink service checks this per-device priority on incoming connections.
+    private void priority(BluetoothDevice d,int want) throws Exception {
+        int current=(Integer)profile.getClass().getMethod("getPriority",BluetoothDevice.class).invoke(profile,d);
+        if(current!=want && !Boolean.TRUE.equals(profile.getClass().getMethod("setPriority",BluetoothDevice.class,int.class).invoke(profile,d,want)))
+            throw new IllegalStateException("A2DP priority rejected");
+    }
+    private boolean hasLink(BluetoothDevice device,long now){
+        if(now-linkCheckedAt>=5000){
+            linkCheckedAt=now;
+            try{linked=Boolean.TRUE.equals(device.getClass().getMethod("isConnected").invoke(device));}
+            catch(Exception unsupported){linked=false;}
+        }
+        return linked;
     }
     private boolean connected() {
         try{return profile!=null && !selected.isEmpty() &&
@@ -160,9 +204,8 @@ final class BluetoothMusicBridge implements AutoCloseable {
                 if(!running || generation!=browserGeneration)return;
                 controller=new MediaController(context,browser.getSessionToken());
                 controller.registerCallback(mediaEvents,handler);
-                policy.update(false,0,SystemClock.elapsedRealtime());
                 PlaybackState state=controller.getPlaybackState();
-                if(state!=null)setPlayback(connected(),state.getState());
+                if(state!=null)setPlayback(enabled && connected(),state.getState());
             }
             @Override public void onConnectionSuspended(){if(generation==browserGeneration){clearController();setPlayback(false,0);}}
             @Override public void onConnectionFailed(){if(generation==browserGeneration)clearController();}
@@ -176,20 +219,32 @@ final class BluetoothMusicBridge implements AutoCloseable {
     private void tick() {
         if(!running || adapter==null)return;
         try {
-            if(!adapter.isEnabled()){mediaConnected=false;setPlayback(false,0);return;}
+            if(!adapter.isEnabled()){mediaConnected=false;linkState=0;priorityCheck=-10000;setPlayback(false,0);return;}
             long now=SystemClock.elapsedRealtime();
             if(profile==null) {
                 if(!requested && now-bindAt>=10000){bindAt=now;requested=adapter.getProfileProxy(context,listener,SINK);}
                 return;
             }
             String next=phonePrefs.getString("phone","");
-            if(!selected.equals(next)) {
-                setPlayback(false,0);selected=next;reconnect.reset();savePause();
+            selectPhone(next);
+            // Oreo checks the priority before accepting incoming media. HFP/PBAP use separate policies.
+            if(now-priorityCheck>=10000){
+                priorityCheck=now;
+                for(BluetoothDevice d:adapter.getBondedDevices())priority(d,enabled && d.getAddress().equals(selected)?100:0);
             }
+            if(now-disconnectAt>=2000){
+                for(BluetoothDevice d:profile.getDevicesMatchingConnectionStates(new int[]{1,2})){
+                    if(enabled && d.getAddress().equals(selected))continue;
+                    disconnectAt=now;profile.getClass().getMethod("disconnect",BluetoothDevice.class).invoke(profile,d);
+                }
+            }
+            linkState=selected.isEmpty()?0:profile.getConnectionState(adapter.getRemoteDevice(selected));
+            if(!enabled){mediaConnected=false;setPlayback(false,0);return;}
             // Subscribe before the phone starts streaming; the initial PLAY can be brief
             // because Oreo pauses remote playback until its local session obtains focus.
             browse(now);
-            mediaConnected=connected();
+            mediaConnected=linkState==BluetoothProfile.STATE_CONNECTED;
+            if(activation.takePause(mediaConnected,now))pauseLocalPlayers();
             if(mediaConnected) {
                 PlaybackState state=controller==null?null:controller.getPlaybackState();
                 setPlayback(true,state==null?0:state.getState());
@@ -203,7 +258,7 @@ final class BluetoothMusicBridge implements AutoCloseable {
             BluetoothDevice device=adapter.getRemoteDevice(selected);
             if(device.getBondState()!=BluetoothDevice.BOND_BONDED)return;
             int state=profile.getConnectionState(device);
-            if(reconnect.due(true,state,now)) {
+            if(reconnect.dueMedia(!reconnect.paused() || hasLink(device,now),state,now)) {
                 boolean queued=(Boolean)profile.getClass().getMethod("connect",BluetoothDevice.class).invoke(profile,device);
                 if(!queued)reconnect.failed(now);
                 Log.i(TAG,"Media reconnect queued="+queued);

@@ -20,14 +20,15 @@ public final class BluetoothMusicActivity extends Activity {
     private TextView connection,title,artist,elapsed,duration,lyrics;
     private String lyricText="";
     private MusicLyrics lyricLines=new MusicLyrics("");
-    private Button previous,toggle,next;
+    private Button previous,toggle,next,route;
     private ProgressBar progress;
     private RecordView record;
     private ObjectAnimator rotation;
     private boolean resumed;
     private MediaController remoteController;
     private MediaSession.Token remoteToken;
-    private boolean remoteConnected;
+    private boolean remoteConnected,remoteEnabled,hasPhone;
+    private int linkState;
     private boolean remotePlaying,remoteStreamOnly;
     private String remotePhone="";
     private final Runnable refresh=new Runnable(){@Override public void run(){render();if(resumed)handler.postDelayed(this,500);}};
@@ -39,6 +40,8 @@ public final class BluetoothMusicActivity extends Activity {
         TextView label=Ui.text(this,"蓝牙音乐",18,Ui.TEXT);label.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         header.addView(label,Ui.weight());
         connection=Ui.text(this,"等待手机连接",12,Ui.MUTED);connection.setSingleLine(true);header.addView(connection);
+        route=Ui.button(this,"激活",v->setRoute(!remoteEnabled));style(route,true);
+        LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(78),dp(40));rp.leftMargin=dp(12);header.addView(route,rp);
         Button back=Ui.button(this,"返回",v->finish());style(back,false);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(68),dp(40));bp.leftMargin=dp(16);header.addView(back,bp);
         root.addView(header,Ui.matchWrap());
         LinearLayout body=Ui.horizontal(this);body.setPadding(0,dp(12),0,0);
@@ -61,20 +64,27 @@ public final class BluetoothMusicActivity extends Activity {
         Button[] buttons={previous,toggle,next};
         for(Button b:buttons){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(60),1);p.setMargins(dp(4),dp(12),dp(4),0);controls.addView(b,p);}
         details.addView(controls,new LinearLayout.LayoutParams(-1,dp(84)));body.addView(details,new LinearLayout.LayoutParams(0,-1,.60f));
-        root.addView(body,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);toggle.requestFocus();
+        root.addView(body,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);route.requestFocus();
         rotation=ObjectAnimator.ofFloat(record,View.ROTATION,0,360);rotation.setDuration(18000);rotation.setRepeatCount(ObjectAnimator.INFINITE);rotation.setInterpolator(new LinearInterpolator());
     }
     private final android.net.Uri endpoint=android.net.Uri.parse("content://com.carplaybox.audio.music");
     private void startBridge(){try{getContentResolver().call(endpoint,"start",null,null);}catch(RuntimeException ignored){}}
+    private void setRoute(boolean on){
+        try{Bundle b=getContentResolver().call(endpoint,on?"activate":"deactivate",null,null);
+            if(b==null || !b.getBoolean("ready"))Toast.makeText(this,"请先选择已配对的手机，或稍后重试",Toast.LENGTH_SHORT).show();
+            handler.postDelayed(()->{if(resumed)render();},160);
+        }catch(RuntimeException e){Toast.makeText(this,"媒体服务暂不可用",Toast.LENGTH_SHORT).show();}
+    }
     private MediaController readController(){
         try {
             Bundle b=getContentResolver().call(endpoint,"state",null,null);
+            remoteEnabled=b!=null && b.getBoolean("enabled");hasPhone=b!=null && b.getBoolean("hasPhone");linkState=b==null?0:b.getInt("linkState");
             remoteConnected=b!=null && b.getBoolean("connected");remotePhone=b==null?"":b.getString("phone","");
             remotePlaying=b!=null && b.getBoolean("playing");remoteStreamOnly=b!=null && b.getBoolean("streamOnly");
             MediaSession.Token token=b==null?null:b.getParcelable("token");
             if(token==null){remoteController=null;remoteToken=null;}
             else if(!token.equals(remoteToken)){remoteToken=token;remoteController=new MediaController(this,token);}
-        }catch(RuntimeException unavailable){remoteConnected=false;remotePlaying=false;remoteStreamOnly=false;remoteController=null;remoteToken=null;}
+        }catch(RuntimeException unavailable){hasPhone=remoteEnabled=remoteConnected=false;linkState=0;remotePlaying=false;remoteStreamOnly=false;remoteController=null;remoteToken=null;}
         return remoteController;
     }
     private int dp(int n){return Ui.dp(this,n);}
@@ -94,6 +104,7 @@ public final class BluetoothMusicActivity extends Activity {
     private Button button(String text,int key,boolean primary){Button b=Ui.button(this,text,v->command(key));style(b,primary);return b;}
     private void command(int key) {
         MediaController c=readController();
+        if(!remoteConnected && remoteEnabled && key==85){setRoute(true);return;}
         if(c==null){Toast.makeText(this,"请连接手机的媒体音频",Toast.LENGTH_SHORT).show();return;}
         MediaController.TransportControls t=c.getTransportControls();
         if(key==88)t.skipToPrevious();else if(key==87)t.skipToNext();
@@ -102,15 +113,17 @@ public final class BluetoothMusicActivity extends Activity {
     private void render() {
         MediaController c=readController();
         boolean connected=remoteConnected;String phone=remotePhone;
-        connection.setText(connected?(phone==null || phone.isEmpty()?"手机已连接":phone):"等待手机连接");connection.setTextColor(connected?0xff86c8ab:Ui.MUTED);
+        route.setText(remoteEnabled?"停用":"激活");route.setEnabled(hasPhone);route.setContentDescription(remoteEnabled?"停用蓝牙音乐":"激活蓝牙音乐");
+        connection.setMaxWidth(dp(140));connection.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        connection.setText(!hasPhone?"未选择手机":!remoteEnabled?(linkState!=0?"正在断开媒体":"已停用"):connected?(phone==null || phone.isEmpty()?"手机媒体已连接":phone):linkState==1?"正在连接媒体":"媒体未连接");connection.setTextColor(connected?0xff86c8ab:Ui.MUTED);
         MediaMetadata m=c==null || remoteStreamOnly?null:c.getMetadata();PlaybackState s=c==null?null:c.getPlaybackState();
         boolean playing=connected && remotePlaying;
         String song=metadataText(m==null?null:m.getString(MediaMetadata.METADATA_KEY_TITLE)),who=metadataText(m==null?null:m.getString(MediaMetadata.METADATA_KEY_ARTIST));
         title.setText(song.isEmpty()?(playing?"手机音频":connected?"等待播放":"蓝牙音乐"):song);
-        artist.setText(who.isEmpty()?(playing?"正在播放手机声音":connected?"在手机选择音乐，或按下播放":"请在手机蓝牙设置中连接媒体音频"):who);
+        artist.setText(who.isEmpty()?(playing?"正在播放手机声音":connected?"在手机选择音乐，或按下播放":!remoteEnabled?"激活后，可在车上播放手机音乐":"请开启手机的媒体音频后重试"):who);
         Bitmap cover=m==null?null:m.getBitmap(MediaMetadata.METADATA_KEY_ART);if(cover==null && m!=null)cover=m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
-        record.cover(cover);toggle.setText(playing?"暂停":"播放");
-        previous.setEnabled(c!=null);toggle.setEnabled(c!=null);next.setEnabled(c!=null);
+        record.cover(cover);toggle.setText(!connected && remoteEnabled?"重试":playing?"暂停":"播放");
+        previous.setEnabled(c!=null);toggle.setEnabled(remoteEnabled && (c!=null || (!connected && linkState==0)));next.setEnabled(c!=null);
         long length=m==null?0:m.getLong(MediaMetadata.METADATA_KEY_DURATION),position=s==null || remoteStreamOnly || song.isEmpty()?-1:s.getPosition();
         if(position>=0 && playing && s.getLastPositionUpdateTime()>0)position+=Math.max(0,SystemClock.elapsedRealtime()-s.getLastPositionUpdateTime())*s.getPlaybackSpeed();
         if(length>0 && position>length)position=length;
