@@ -57,6 +57,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".PhoneEntryActivity" android:exported="false" />
+        <provider android:name=".MusicBridgeProvider" android:authorities="com.carplaybox.audio.music" android:exported="true" android:permission="com.carplaybox.audio.permission.PHONE_BRIDGE" />
         <activity android:name=".MediaQueueActivity" android:exported="true" android:label="播放队列" android:icon="@drawable/media_queue_icon" android:screenOrientation="sensorLandscape">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity>

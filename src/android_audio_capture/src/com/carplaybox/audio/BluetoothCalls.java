@@ -6,11 +6,46 @@ import java.io.DataOutputStream;
 /** Platform-independent rules for a deliberately single-call controller. */
 final class BluetoothCalls {
     static final class Reconnect {
-        private long next,delay=5000;
-        boolean due(boolean enabled,boolean connected,boolean connecting,long now) {
-            if(!enabled || connected) { next=0;delay=5000;return false; }
-            if(connecting || now<next)return false;
-            next=now+delay;delay=Math.min(60000,delay*2);return true;
+        private long next,delay=5000,attemptAt=-1,connectedAt=-1;
+        private int lastState,fastFailures;
+        private boolean paused;
+        Reconnect() { this(false); }
+        Reconnect(boolean paused) { this.paused=paused; }
+        boolean paused() { return paused; }
+        void reset() {
+            next=0;delay=5000;attemptAt=connectedAt=-1;lastState=fastFailures=0;paused=false;
+        }
+        // Android connection states: disconnected=0, connecting=1, connected=2, disconnecting=3.
+        void observe(int state,long now) {
+            if(state<0 || state>3 || now<0)return;
+            if(state==2) {
+                if(connectedAt<0)connectedAt=now;
+                if(now-connectedAt>=30000) {
+                    fastFailures=0;paused=false;next=0;delay=5000;attemptAt=-1;
+                }
+            } else if(state==0) {
+                if(lastState!=0 && attemptAt>=0)failed(now);
+                connectedAt=-1;
+            }
+            lastState=state;
+        }
+        void failed(long now) {
+            if(attemptAt<0)return;
+            if(now>=attemptAt && now-attemptAt<=10000) {
+                if(++fastFailures>=3)paused=true;
+            } else fastFailures=0; // A radio timeout is not evidence of remote rejection.
+            attemptAt=-1;
+        }
+        boolean due(boolean enabled,int state,long now) {
+            observe(state,now);
+            if(!enabled || paused || state!=0)return false;
+            // A queued connect may not have emitted its first broadcast yet.
+            if(attemptAt>=0) {
+                if(now-attemptAt<45000)return false;
+                failed(now);
+            }
+            if(now<next)return false;
+            attemptAt=now;next=now+delay;delay=Math.min(60000,delay*2);return true;
         }
     }
     static final class Call {

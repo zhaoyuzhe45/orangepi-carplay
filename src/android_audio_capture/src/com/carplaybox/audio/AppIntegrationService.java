@@ -43,6 +43,7 @@ public final class AppIntegrationService extends Service {
     private volatile LocalSocket activeSocket;
     private Thread worker;
     private BluetoothCallBridge bluetoothCalls;
+    private BluetoothMusicBridge bluetoothMusic;
     private BluetoothNetworkBridge bluetoothNetwork;
     private PhoneNotifications phoneNotifications;
     private BluetoothContacts bluetoothContacts;
@@ -69,6 +70,7 @@ public final class AppIntegrationService extends Service {
         super.onCreate();
         current=this;
         bluetoothCalls=new BluetoothCallBridge(this);bluetoothCalls.start();
+        bluetoothMusic=new BluetoothMusicBridge(this);bluetoothMusic.start();
         phoneNotifications=new PhoneNotifications(this);
         bluetoothContacts=new BluetoothContacts(this);bluetoothContacts.start();
         routeProvider=new RouteProvider(this);
@@ -84,11 +86,11 @@ public final class AppIntegrationService extends Service {
         return START_STICKY;
     }
     private static int rank(MediaController candidate) {
-        PlaybackState p=candidate.getPlaybackState();
+        PlaybackState p=BluetoothMusicBridge.playback(candidate);
         if(p==null)return candidate.getMetadata()!=null?1:0;
         switch(p.getState()) {
             case PlaybackState.STATE_PLAYING:case PlaybackState.STATE_FAST_FORWARDING:
-            case PlaybackState.STATE_REWINDING:return 100;
+            case PlaybackState.STATE_REWINDING:return "com.android.bluetooth".equals(candidate.getPackageName()) && BluetoothMusicBridge.playing()?120:100;
             case PlaybackState.STATE_BUFFERING:case PlaybackState.STATE_CONNECTING:return 80;
             case PlaybackState.STATE_PAUSED:return 50;
             default:return candidate.getMetadata()!=null?10:0;
@@ -120,7 +122,8 @@ public final class AppIntegrationService extends Service {
                 s.packageName=chosen.getPackageName();
                 try { s.appName=getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(s.packageName,0)).toString(); }
                 catch(Exception missing) { s.appName=s.packageName; }
-                MediaMetadata m=chosen.getMetadata();
+                if("com.android.bluetooth".equals(s.packageName))s.appName="蓝牙音乐";
+                MediaMetadata m=BluetoothMusicBridge.metadata(chosen);
                 artworkMetadata=m;
                 if(m!=null) {
                     s.title=m.getString(MediaMetadata.METADATA_KEY_TITLE);
@@ -128,7 +131,7 @@ public final class AppIntegrationService extends Service {
                     s.album=m.getString(MediaMetadata.METADATA_KEY_ALBUM);s.artist=m.getString(MediaMetadata.METADATA_KEY_ARTIST);
                     s.composer=m.getString(MediaMetadata.METADATA_KEY_COMPOSER);s.duration=m.getLong(MediaMetadata.METADATA_KEY_DURATION);
                 }
-                PlaybackState p=chosen.getPlaybackState();
+                PlaybackState p=BluetoothMusicBridge.playback(chosen);
                 if(p!=null) {
                     int state=p.getState();
                     s.status=state==PlaybackState.STATE_PLAYING?1:state==PlaybackState.STATE_PAUSED?2:
@@ -260,6 +263,10 @@ public final class AppIntegrationService extends Service {
         if(op==1 && AppSnapshot.mediaKey((int)arg)) {
             return handler.post(()-> {
                 try {
+                    if("com.android.bluetooth".equals(target.getPackageName()) && arg==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
+                        if(BluetoothMusicBridge.playing())target.getTransportControls().pause();else target.getTransportControls().play();
+                        sample();return;
+                    }
                     long now=SystemClock.uptimeMillis();
                     boolean accepted=target.dispatchMediaButtonEvent(new KeyEvent(now,now,KeyEvent.ACTION_DOWN,(int)arg,0));
                     target.dispatchMediaButtonEvent(new KeyEvent(now,now,KeyEvent.ACTION_UP,(int)arg,0));
@@ -315,6 +322,7 @@ public final class AppIntegrationService extends Service {
         if(phoneNotifications!=null)phoneNotifications.close();
         if(bluetoothContacts!=null)bluetoothContacts.close();
         if(bluetoothCalls!=null)bluetoothCalls.close();
+        if(bluetoothMusic!=null)bluetoothMusic.close();
         if(bluetoothNetwork!=null)bluetoothNetwork.close();
         running=false;snapshot=null;communications=null;calls=null;controller=null;handler.removeCallbacksAndMessages(null);
         try { if(server!=null)server.close(); } catch(IOException ignored) {}

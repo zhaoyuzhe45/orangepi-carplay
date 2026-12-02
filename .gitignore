@@ -1,6 +1,6 @@
 # Generated C and Java intermediates
 # /build/ 同时保存构建输出、依赖、现场证据和回滚材料；忽略不代表可删除。
-# 纳入版本管理前先安排证据/备份的独立保管，见 build/README.md。
+# 现场证据和设备备份应独立保管，不随源码发布。
 /build/
 /tests/build/
 **/*.o

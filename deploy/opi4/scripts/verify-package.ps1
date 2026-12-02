@@ -97,7 +97,9 @@ $apksigner = if ($sdkRoot) { Join-Path $sdkRoot 'build-tools\30.0.2\apksigner.ba
 if (-not $apksigner -or -not (Test-Path -LiteralPath $apksigner)) {
     throw 'apksigner 30.0.2 is required to verify the paired APK signatures.'
 }
-foreach ($apkName in @('CarPlayAudio.apk','CarPlayPhone.apk','CarPlayBluetoothHfpOverlay.apk')) {
+$apkNames=@('CarPlayAudio.apk','CarPlayPhone.apk','CarPlayMusic.apk','CarPlayBluetoothHfpOverlay.apk')
+if(Test-Path (Join-Path $packageRoot 'apk/CarPlayNavigation.apk')){$apkNames+='CarPlayNavigation.apk'}
+foreach ($apkName in $apkNames) {
     $apk = Join-Path $packageRoot "apk\$apkName"
     if (-not (Test-Path -LiteralPath $apk)) {
         Write-Host "FAIL missing required APK: $apkName" -ForegroundColor Red
@@ -115,10 +117,16 @@ foreach ($apkName in @('CarPlayAudio.apk','CarPlayPhone.apk','CarPlayBluetoothHf
     $certificates[$apkName] = ($digest[0] -split ':', 2)[1].Trim()
     Write-Host "OK   APK signature: $apkName"
 }
-if ($certificates['CarPlayAudio.apk'] -ne $certificates['CarPlayPhone.apk']) {
-    Write-Host 'FAIL phone and audio APKs must have the same signing certificate' -ForegroundColor Red
+if ($certificates['CarPlayAudio.apk'] -ne $certificates['CarPlayPhone.apk'] -or
+    $certificates['CarPlayAudio.apk'] -ne $certificates['CarPlayMusic.apk']) {
+    Write-Host 'FAIL phone/music/audio APKs must have the same signing certificate' -ForegroundColor Red
     $failures++
-} else { Write-Host 'OK   phone/audio signing certificate matches' }
+} else { Write-Host 'OK   phone/music/audio signing certificate matches' }
+if($certificates.ContainsKey('CarPlayNavigation.apk') -and
+    $certificates['CarPlayNavigation.apk'] -ne '2d370c21f5dfd553d2a796314b70925fb38adeef90864c920bbbbb12887d3522') {
+    Write-Host 'FAIL navigation bridge must match the supported RK3399 firmware platform certificate' -ForegroundColor Red
+    $failures++
+}
 
 if ($failures -ne 0) { throw "Package verification failed with $failures error(s)." }
 Write-Host "Package verification passed: $packageRoot"

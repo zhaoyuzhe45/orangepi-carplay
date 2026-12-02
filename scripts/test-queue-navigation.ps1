@@ -7,10 +7,10 @@ $env:JAVA_HOME=$jdk
 $bt=(Join-Path $env:ANDROID_SDK_ROOT 'build-tools/30.0.2')
 $jar=(Join-Path $env:ANDROID_SDK_ROOT 'platforms/android-30/android.jar')
 New-Item -ItemType Directory -Force "$out/models" | Out-Null
-$modelSources=@('NavigationMixer','MediaQueue','AppSnapshot','MediaExtras') | ForEach-Object {"$root/src/android_audio_capture/src/com/carplaybox/audio/$_.java";"$root/tests/$($_)Test.java"}
+$modelSources=@('NavigationMixer','MediaQueue','AppSnapshot','MediaExtras','RouteSnapshot') | ForEach-Object {"$root/src/android_audio_capture/src/com/carplaybox/audio/$_.java";"$root/tests/$($_)Test.java"}
 & "$jdk/bin/javac.exe" '-J-Duser.language=en' -encoding UTF-8 -d "$out/models" @modelSources
 if($LASTEXITCODE){throw 'Model javac failed'}
-foreach($model in @('NavigationMixer','MediaQueue','AppSnapshot','MediaExtras')){
+foreach($model in @('NavigationMixer','MediaQueue','AppSnapshot','MediaExtras','RouteSnapshot')){
  & "$jdk/bin/java.exe" -cp "$out/models" "com.carplaybox.audio.$($model)Test"
  if($LASTEXITCODE){throw "Model tests failed: $model"}
 }

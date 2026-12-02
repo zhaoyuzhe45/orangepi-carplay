@@ -13,11 +13,17 @@
 | `scripts/test-audio-routing.ps1` | 实际录音需求及音频策略 |
 | `scripts/test-queue-navigation.ps1` | 导航混音、播放队列及应用快照 |
 | `scripts/test-bluetooth-network.ps1` | 默认关闭、Wi-Fi 优先、PAN 选择及退避 |
+| `scripts/test-phone-ui.ps1` | 电话 UI、联系人、HFP 拒绝后的重连策略及蓝牙音乐互斥策略 |
 | `scripts/test-shared-microphone-relay.ps1` | 多读者音频转发 |
 | `python tests/test_bluetooth_classic_patch.py` | ARM64 蓝牙补丁仿真 |
+| `python tests/test_bluetooth_avrcp_patch.py` | AVRCP 失败重试、Sink SDP 与原 Source 路径指令仿真，需 Unicorn |
+| `scripts/test-music-ui.ps1` | 可选歌词、LRC 时序；加 `-BuildDeviceProbe` 构建只读 A2DP 流状态探针 |
+| `scripts/build-navigation-apk.ps1` | 百度导航状态、距离与过期测试，并构建平台签名桥 |
 | `python tests/vehicle_android_provider_test.py` | Android 定位 provider 生命周期；需要 JDK |
 | `python3 tests/run_review_fixes.py` | Linux/WSL 连接、显示、输入回归；`--baseline` 验证保留故障基线 |
 | `python3 tests/run_shell_regressions.py` | Linux/WSL 下全部 shell 回归 |
+| `sh tests/attach_grace_test.sh` | USB 保护等待：跨启动记录隔离、同次启动重连及服务重启 |
+| `sh tests/supervisor_usb_ownership_test.sh` | Linux/WSL 下 USB 接管、配置恢复和 configured 时间记录 |
 | `bash tests/run_shared_microphone_hal_test.sh` | 共享麦克风 HAL 主机测试 |
 | `sh tests/vehicle_gnss_install_test.sh` | 隔离文件系统下 GNSS 安装与失败恢复 |
 

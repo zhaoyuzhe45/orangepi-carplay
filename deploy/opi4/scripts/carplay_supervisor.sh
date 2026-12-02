@@ -35,10 +35,9 @@ STANDBY_CONFIG=0
 ROLE_REQUEST=$ROOT/role_request
 ROLE_STATE=$ROOT/usb-role.state
 ROLE_SWITCH_FAILURES=$ROOT/role-switch.failures
-# Uptime (seconds) at which a head unit last completed SET_CONFIGURATION.  The
-# UDC observer writes it; attach_grace_wait() reads it to stay out of the head
-# unit's cold-boot decision window.  Kept in a file because the observer is a
-# subshell: a variable would not survive the fork.
+# Boot ID and uptime (seconds) of the last SET_CONFIGURATION, stored together.
+# The observer and supervisor share this across service restarts. Uptime from
+# a different system boot (including the old numeric-only format) is invalid.
 LAST_CONFIGURED_STAMP=$ROOT/last-configured.uptime
 # Minimum gap between two presentations of the gadget to the same head unit.
 # 0 disables the hold (bench use).
@@ -934,8 +933,12 @@ udc_state() {
 attach_grace_wait() {
     [ "$ATTACH_GRACE_MS" -gt 0 ] || return 0
     [ -r "$LAST_CONFIGURED_STAMP" ] || return 0
-    _last=$(cat "$LAST_CONFIGURED_STAMP" 2>/dev/null || echo '')
-    case "$_last" in ''|*[!0-9]*) return 0 ;; esac
+    IFS=' ' read -r _last_boot _last _extra < "$LAST_CONFIGURED_STAMP" || return 0
+    [ -n "$_last_boot" ] && [ -z "$_extra" ] || return 0
+    case "$_last" in ''|*[!0-9]*|0[0-9]*) return 0 ;; esac
+    [ "${#_last}" -le 9 ] || return 0
+    _boot=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null) || return 0
+    [ -n "$_boot" ] && [ "$_last_boot" = "$_boot" ] || return 0
     _now=$(cut -d. -f1 /proc/uptime 2>/dev/null || echo '')
     case "$_now" in ''|*[!0-9]*) return 0 ;; esac
     _grace=$((ATTACH_GRACE_MS / 1000))
@@ -945,6 +948,22 @@ attach_grace_wait() {
     _remaining=$((_grace - _elapsed))
     log_event "holding the gadget off the bus ${_remaining}s more: the head unit was configured ${_elapsed}s ago and re-presenting inside its boot window wedges CarPlay"
     sleep "$_remaining"
+}
+
+# Atomic replacement keeps the reader from seeing only half of the pair.
+# This runs on configured transitions, never as an extra boot-time wait.
+record_configured_uptime() {
+    _configured_boot=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null) || return 0
+    [ -n "$_configured_boot" ] || return 0
+    _configured_uptime=$(cut -d. -f1 /proc/uptime 2>/dev/null) || return 0
+    case "$_configured_uptime" in ''|*[!0-9]*|0[0-9]*) return 0 ;; esac
+    [ "${#_configured_uptime}" -le 9 ] || return 0
+    _configured_temp=$LAST_CONFIGURED_STAMP.tmp.$$
+    if ! { printf '%s %s\n' "$_configured_boot" "$_configured_uptime" > "$_configured_temp" &&
+           mv -f "$_configured_temp" "$LAST_CONFIGURED_STAMP"; } 2>/dev/null; then
+        rm -f "$_configured_temp" 2>/dev/null || true
+        log_event "could not persist USB configured time"
+    fi
 }
 
 udc_speed() {
@@ -1049,7 +1068,7 @@ udc_observer() {
         record_udc_state "$current" "$(udc_speed)" "$charger" "$cc"
         log_event "UDC state ${previous:-unknown} -> ${current:-unknown}"
         if [ "$current" = configured ]; then
-            cut -d. -f1 /proc/uptime > "$LAST_CONFIGURED_STAMP" 2>/dev/null || true
+            record_configured_uptime
             {
                 echo '--- dmesg (usb only) ---'
                 dmesg 2>/dev/null | \

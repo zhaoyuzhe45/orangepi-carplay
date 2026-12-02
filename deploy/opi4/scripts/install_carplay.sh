@@ -11,6 +11,8 @@ INIT_DST=/system/etc/init/carplay_box.rc
 PID_FILE=$ROOT/supervisor.pid
 AUDIO_APK=$STAGE/CarPlayAudio.apk
 PHONE_APK=$STAGE/CarPlayPhone.apk
+MUSIC_APK=$STAGE/CarPlayMusic.apk
+NAVIGATION_APK=$STAGE/CarPlayNavigation.apk
 AUDIO_APK_DST=/system/priv-app/CarPlayAudio/CarPlayAudio.apk
 AUDIO_PERMISSIONS=$STAGE/carplay-audio-default-permissions.xml
 AUDIO_PERMISSIONS_DST=/system/etc/default-permissions/carplay-audio.xml
@@ -254,6 +256,8 @@ if [ -f "$AUDIO_APK" ]; then
     # Register the paired interface update now; keep the privileged system copy for boot.
     pm install -r "$AUDIO_APK"
     if [ -f "$PHONE_APK" ]; then pm install -r "$PHONE_APK"; fi
+    if [ -f "$MUSIC_APK" ]; then pm install -r "$MUSIC_APK"; fi
+    if [ -f "$NAVIGATION_APK" ]; then pm install -r "$NAVIGATION_APK"; fi
 fi
 
 if [ "$INSTALL_BOOT" = "1" ]; then

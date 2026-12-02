@@ -19,7 +19,7 @@ python scripts/prepare-local-identity.py --generate
 
 已持有自己的 TLS 身份时，将 RSA PEM 证书和私钥分别放到 `config/certs/lockdown-cert.pem`、`lockdown-key.pem`，运行不带 `--generate` 的准备脚本。它校验配对后生成两个被忽略的头文件。自签身份仅用于开发，不替代 MFi 认证，也不保证所有接收端接受。
 
-已有设备继续使用原来的 TLS 身份和 Audio/Phone keystore；不要重新生成它们。签名文件不进入源码仓库，需独立备份。Audio 和 Phone 必须使用同一签名。
+已有设备继续使用原来的 TLS 身份和应用 keystore；不要重新生成它们。签名文件不进入源码仓库，需独立备份。Audio、Phone 和 Music 必须使用同一签名。
 
 ## 主程序与应用
 
@@ -27,6 +27,7 @@ python scripts/prepare-local-identity.py --generate
 .\scripts\build.ps1 -Architecture All
 .\scripts\build-audio-apk.ps1 -OutputApk build\release\CarPlayAudio.apk
 .\scripts\build-phone-apk.ps1 -OutputApk build\release\CarPlayPhone.apk
+.\scripts\build-music-apk.ps1 -OutputApk build\release\CarPlayMusic.apk
 .\scripts\build-bluetooth-overlay.ps1 -OutputDirectory build\release\overlay
 ```
 
@@ -57,6 +58,16 @@ python scripts/prepare-dependencies.py --firmware-root 'D:\firmware-extracted' -
 ```
 
 GNSS 默认输出到 `build/vehicle-gnss`，蓝牙到 `build/bluetooth-classic`，共享麦克风到 `build/shared-microphone`。导入器只操作本地文件，全部固件哈希通过后才写入 `build/deps`。其他 ROM 需重新适配和验收，不能仅修改校验值绕过检查。
+
+手机蓝牙音乐另需 [Sink/AVRCP 系统适配](../system-patch/bluetooth-music/README.md)。普通应用更新不自动改写系统 Bluetooth APK。
+
+百度车机导航桥需要匹配固件的平台签名，放在 `config/platform-keys/rk3399/platform.pk8` 和 `platform.x509.pem` 后构建：
+
+```powershell
+.\scripts\build-navigation-apk.ps1 -OutputApk build\release\CarPlayNavigation.apk
+```
+
+通过部署器 `-NavigationApk` 显式安装。高德、腾讯车机导航广播由 Audio 接收，不依赖此 APK；适配版本和验证范围见[导航桥说明](../src/android_navigation_bridge/README.md)。
 
 平台签名仅在相关系统适配需要时自行提供匹配 SDK 的密钥，不随公开源码分发。内核、resource 分区和刷机流程见[恢复说明](flash-boot-and-adb-recovery.md)。
 

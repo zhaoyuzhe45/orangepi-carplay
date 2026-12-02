@@ -2,6 +2,8 @@
 
 本目录包含当前固件的车机 GNSS、[蓝牙兼容补丁](bluetooth-classic/README.md)和早期 RK3399 / Android 8.1 BSP 补丁。
 
+[蓝牙音乐适配](bluetooth-music/README.md)提供 A2DP Sink/AVRCP、播放焦点和实际音频流状态的构建、安装与回滚入口，仅用于匹配的 Android 8.1 固件。
+
 ## 车机 GNSS
 
 `vehicle-gnss/VehicleGnss.cpp` 实现 Android GNSS 1.0 passthrough HAL，把 Audio 应用发送的有效车机样本回调到标准 gps。只接受该包 UID 的本地 socket，验证字段、revision 和 5 秒新鲜度；断连/撤销/停止后不重发旧位置。没有伪造卫星数据，暂未提供 NMEA/SV 回调。

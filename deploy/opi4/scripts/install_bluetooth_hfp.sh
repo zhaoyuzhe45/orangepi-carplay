@@ -29,4 +29,10 @@ chown root:root "$TARGET.new"
 mv "$TARGET.new" "$TARGET"
 restorecon "$TARGET"
 sync
-echo 'HFP overlay installed. Reboot for resource/profile rescan.'
+# PackageManager caches manifest flags before static overlays load on Oreo.
+pm enable com.android.bluetooth/.a2dpsink.A2dpSinkService
+pm enable com.android.bluetooth/.avrcpcontroller.AvrcpControllerService
+pm enable com.android.bluetooth/.a2dpsink.mbs.A2dpMediaBrowserService
+pm enable com.android.bluetooth/.hfpclient.HeadsetClientService
+pm enable com.android.bluetooth/.pbapclient.PbapClientService
+echo 'HFP/A2DP Sink overlay installed. Reboot for resource/profile rescan.'

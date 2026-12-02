@@ -2,6 +2,8 @@
 
 包名 `com.carplaybox.audio`；独立电话 UI 为 `com.carplaybox.phone`，通过同签名 Provider 使用本包的 HFP/PBAP 后台。
 
+独立音乐 UI 为 `com.carplaybox.music`，共享蓝牙媒体会话令牌。`BluetoothMusicBridge` 以实际 A2DP 流状态协调短视频和音乐，手机播放时暂停其他活动音乐会话；CarPlay 与 UI 使用同一状态。HFP 连接遭手机连续拒绝后暂停自动重试，手动连接可恢复；A2DP 不依赖电话权限。新增声音路径仍需车机听测。
+
 | 实现 | 职责 |
 |---|---|
 | AudioCaptureService / SplitAudioCapture / NavigationMixer | 48 kHz 立体声媒体、指定导航 UID 分流与播报压低音乐 |
@@ -22,6 +24,8 @@
 媒体音乐已获用户实车确认；开启车机麦克风后的常驻录音、语音搜索和真实通话仍需听测。GPS 长时间连接后的数据延迟仍待实车复测，见[实车验收](../../docs/audi-a4l-validation.md)。
 
 在项目根运行 `scripts/build-audio-apk.ps1` 和 `scripts/build-phone-apk.ps1`。默认输出签名 APK 到 `deploy/opi4/apk/`；Audio 支持 `-OutputApk`。两包必须同签名，`-SkipSign` 产物不能部署。系统音频/媒体/定位权限需随整套安装配置。
+
+音乐 APK 使用 `scripts/build-music-apk.ps1`，与 Audio/Phone 同签名。高德、腾讯广播与百度导航桥统一输入 `RouteSnapshot`；后台来源的结束事件不会清除当前来源，超时数据不继续显示。版本和实测边界见[导航桥](../android_navigation_bridge/README.md)。
 
 控制台连接回环 JSON API，native 与后台通过私有 Unix socket 通信。音乐队列依赖播放器共享 MediaSession；导航源和压低比例尚未配置化，控制台导出仅含主日志尾部。
 

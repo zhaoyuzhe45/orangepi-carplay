@@ -14,6 +14,8 @@
 | apk/CarPlayAudio.apk | 音频、定位、应用集成、控制台与播放队列 |
 | bin/shared-microphone、scripts/install-shared-microphone.ps1 | 已验证固件的板载麦克风共享模块、状态探针及专用安装器 |
 | apk/CarPlayPhone.apk | 同签名独立电话 UI |
+| apk/CarPlayMusic.apk | 与 Audio 同签名的独立蓝牙音乐 UI |
+| apk/CarPlayNavigation.apk | 可选的平台签名百度导航桥，使用 `-NavigationApk` 显式安装 |
 | apk/CarPlayBluetoothHfpOverlay.apk、bin/bluetooth.default.arm64.so | 当前固件专用蓝牙适配 |
 | apk/carplay-audio-default-permissions.xml | 系统应用默认权限 |
 | bin/frpc、config、scripts | 远程维护、显示预设、安装及运行脚本 |
@@ -37,7 +39,7 @@ $env:ANDROID_ADB_SERVER_PORT = '5038'
 
 GNSS 安装是一次性操作，不加入开机脚本或启动等待。GPS 长时间连接后的数据延迟仍待实车复测。
 
-`-Build` 会重编 native，`-RebuildAudio` 会重编 Audio/Phone；不要为了 JAR 打包时间戳差异替换已验证编码器。Audio/Phone 必须保持同签名。更新交付文件后运行 `scripts/update-package-manifest.ps1` 和 `scripts/verify-package.ps1`。
+`-Build` 会重编 native，`-RebuildAudio` 会重编 Audio/Phone/Music；三包必须保持同签名。导航桥单独构建，通过 `-NavigationApk <APK路径>` 安装；该参数不覆盖原有地图。更新交付文件后运行 `scripts/update-package-manifest.ps1` 和 `scripts/verify-package.ps1`。系统蓝牙 APK 和 native 库使用[独立固件安装器](../../system-patch/bluetooth-music/README.md)，不在普通更新时重复写入。
 
 ## 板载麦克风共享
 
@@ -57,6 +59,8 @@ Audio APK 使用一次板载采集向多个普通录音应用分发。共享本�
 ## 运行
 
 `carplay_box` 由 init 启动，supervisor 管理主进程与 USB 角色；先呈现 Apple gadget，收到有效请求后切换 Host，失败按预算恢复。Audio 的音频、定位和应用集成服务开机自启，Phone UI 不强制弹出。控制 API 监听 `127.0.0.1:49152`。
+
+USB 再次呈现的 45 秒保护窗口仅使用同一 boot ID 的连接时间；服务重启保留保护，系统重启忽略旧记录，首次连接不因此等待。
 
 蓝牙备用上网默认关闭，重启保留开关，清除应用数据后恢复关闭。手动启用后由 AppIntegrationService 后台管理：可上网的 Wi-Fi 优先，Wi-Fi 断开或系统检测不能联网时连接已配对手机的蓝牙共享，Wi-Fi 恢复后断开 PAN 并切回。控制台“蓝牙电话”页可关闭备用功能，电话应用负责选择手机；手机端需开启蓝牙网络共享。不开机等待网络，不改变电话音频路由。
 

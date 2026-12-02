@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.carplaybox.navigation" android:versionCode="1" android:versionName="1.0">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="27" />
+    <uses-permission android:name="android.permission.REAL_GET_TASKS" />
+    <application android:label="CarPlay 导航接口" android:allowBackup="false" android:hasCode="true">
+        <provider android:name=".NavigationProvider" android:authorities="com.carplaybox.navigation" android:exported="true" />
+    </application>
+</manifest>

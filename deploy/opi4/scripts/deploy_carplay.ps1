@@ -6,6 +6,8 @@ param(
     [string]$ExpectedProduct = '',
     [string]$AudioApk = '',
     [string]$PhoneApk = '',
+    [string]$MusicApk = '',
+    [string]$NavigationApk = '',
     [switch]$SkipAudioApp,
     [switch]$InstallBoot,
     [switch]$InstallVehicleGnss,
@@ -82,6 +84,8 @@ if ($RebuildAudio) {
     $phoneScript = Join-Path $projectRoot 'scripts\build-phone-apk.ps1'
     & $phoneScript -StorePassword $AudioKeystorePassword -Alias $AudioAlias
     if ($LASTEXITCODE -ne 0) { throw 'Android phone APK build failed.' }
+    & (Join-Path $projectRoot 'scripts/build-music-apk.ps1') -StorePassword $AudioKeystorePassword -Alias $AudioAlias
+    if ($LASTEXITCODE -ne 0) { throw 'Android music APK build failed.' }
 }
 
 $daemonName = if ($Arch -eq 'AArch64') { 'iap2d' } else { 'iap2d-armv7' }
@@ -115,8 +119,11 @@ $requiredLocal += $encoderJar
 if (-not $SkipAudioApp) {
     if (-not $AudioApk) { $AudioApk = Join-Path $packageRoot 'apk\CarPlayAudio.apk' }
     if (-not $PhoneApk) { $PhoneApk = Join-Path $packageRoot 'apk\CarPlayPhone.apk' }
+    if (-not $MusicApk) { $MusicApk = Join-Path $packageRoot 'apk\CarPlayMusic.apk' }
     $requiredLocal += $AudioApk
     $requiredLocal += $PhoneApk
+    $requiredLocal += $MusicApk
+    if ($NavigationApk) { $requiredLocal += $NavigationApk }
     $requiredLocal += (Join-Path $packageRoot 'apk\carplay-audio-default-permissions.xml')
 }
 foreach ($file in $requiredLocal) {
@@ -168,6 +175,8 @@ Invoke-Adb @('-s',$Device,'push',(Join-Path $packageRoot 'scripts\apply_display_
 if (-not $SkipAudioApp) {
     Invoke-Adb @('-s',$Device,'push',(Resolve-Path -LiteralPath $AudioApk).Path,"$stage/CarPlayAudio.apk")
     Invoke-Adb @('-s',$Device,'push',(Resolve-Path -LiteralPath $PhoneApk).Path,"$stage/CarPlayPhone.apk")
+    Invoke-Adb @('-s',$Device,'push',(Resolve-Path -LiteralPath $MusicApk).Path,"$stage/CarPlayMusic.apk")
+    if ($NavigationApk) { Invoke-Adb @('-s',$Device,'push',(Resolve-Path -LiteralPath $NavigationApk).Path,"$stage/CarPlayNavigation.apk") }
     Invoke-Adb @('-s',$Device,'push',(Join-Path $packageRoot 'apk\carplay-audio-default-permissions.xml'),"$stage/carplay-audio-default-permissions.xml")
 }
 Invoke-Adb @('-s',$Device,'push',(Join-Path $packageRoot 'scripts\install_carplay.sh'),"$stage/install_carplay.sh")

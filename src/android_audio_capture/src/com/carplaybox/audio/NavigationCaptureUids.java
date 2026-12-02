@@ -7,7 +7,7 @@ import java.util.function.ToIntFunction;
 final class NavigationCaptureUids {
     static final String SPLIT_PROPERTY="debug.carplay.audio_nav_split";
     private static final String[] PACKAGES={
-            "cn.audi.knobmap.amap1", "com.autonavi.amapauto", "com.baidu.naviauto"
+            "cn.audi.knobmap.amap1", "com.autonavi.amapauto", "com.baidu.naviauto", "com.tencent.wecarnavi"
     };
 
     private NavigationCaptureUids() {}

@@ -16,7 +16,9 @@
 
 AOSP 8.1 头文件和固定提交的 VNDK 生成头文件由 `scripts/prepare-dependencies.py` 下载到被忽略的构建目录。AOSP 文件通常为 Apache-2.0；libc++ 保留上游双许可（MIT / University of Illinois），以各源文件和上游许可证为准。本仓库只分发获取方式与 SHA256 清单。
 
-GNSS 系统接口库、蓝牙原库、系统镜像和平台签名文件由使用者从匹配固件或其 SDK 提供，构建脚本校验兼容性。哈希匹配仅用于防止误用固件，不代表取得再分发授权。公开源码不包含这些原件或修改后的二进制。
+GNSS 系统接口库、蓝牙原库、系统镜像和平台签名文件由使用者从匹配固件或其 SDK 提供，构建脚本校验兼容性。蓝牙音乐适配还需要原厂 `Bluetooth.apk`、对应 VDEX 提取的去快速化 DEX 和本地 apktool；这些输入、解码源码和修改后的 APK 均不进入仓库。哈希匹配仅用于防止误用固件，不代表取得再分发授权。公开源码不包含这些原件或修改后的二进制。
+
+高德、百度和腾讯车机导航接入仅包含本项目的接口适配代码，不分发地图应用、厂商 SDK、反编译工程或账号凭据。使用者自行安装相应版本的地图应用。
 
 `tools/scrcpy`、frpc、DiPlay 测试 APK 和所有本机签名交付包均被 Git 忽略。需要时分别从 [scrcpy](https://github.com/Genymobile/scrcpy)、[frp](https://github.com/fatedier/frp)、DiPlay 获取，并遵循各自及其依赖的许可。发布二进制时另行提供相应源码、许可证和构建信息。
 

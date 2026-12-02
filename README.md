@@ -5,6 +5,8 @@
 ## 功能与边界
 
 - 显示、旋钮、上一首/下一首、仪表歌名和媒体音乐已获用户实车确认。
+- 独立蓝牙音乐应用接收手机媒体，提供切歌、播放控制、进度与条件歌词显示，并同步到 CarPlay。短视频使用实际音频流状态；手机播放时暂停其他活动音乐会话。播放状态已完成盒子验证，蓝牙声音及互斥效果仍需车机听测。
+- 导航信息统一适配高德、百度和腾讯车机版，按来源与时效仲裁；百度授权订阅已在盒子核对，新增地图的完整导航显示仍待现场验证。
 - 物理显示预设为 800×480、1024×480、1280×600、1280×720、1920×900、1920×1080，均为 60 Hz。其他有效请求选择最近预设，再将完整画面缩放编码为接收端尺寸；奇数宽高向下取偶。
 - 开机使用最近一次成功出图的预设，无有效缓存时为 800×480、density 160。缓存读取不增加轮询或等待。
 - GPS 经标准 GNSS HAL 提供给 Android。长时间连接后位置延迟仍待实车复测，不能据短时更新判断解决；检查方法见[实车验收](docs/audi-a4l-validation.md)。
@@ -20,15 +22,18 @@
 .\scripts\build.ps1 -Architecture All
 .\scripts\build-audio-apk.ps1 -OutputApk build\release\CarPlayAudio.apk
 .\scripts\build-phone-apk.ps1 -OutputApk build\release\CarPlayPhone.apk
+.\scripts\build-music-apk.ps1 -OutputApk build\release\CarPlayMusic.apk
 ```
 
 native 和编码器默认输出到 `build/opi4`，`-Architecture AArch64 -PublishFinal` 同时更新本地交付主程序与编码器 JAR。组装完整交付包后生成 SHA256SUMS 并校验；固件适配及安装步骤见[交付说明](deploy/opi4/README.md)。
+
+蓝牙音乐依赖[固件适配](system-patch/bluetooth-music/README.md)。百度额外使用平台签名的[导航桥](src/android_navigation_bridge/README.md)，通过 `-NavigationApk` 安装。
 
 ## 目录
 
 | 目录 | 用途 |
 |---|---|
-| [src](src/README.md) | 协议、编码、音频、定位和电话 UI 源码 |
+| [src](src/README.md) | 协议、编码、音频、定位、导航桥及电话/音乐 UI 源码 |
 | [scripts](scripts/README.md)、[tests](tests/README.md) | 构建、检查及回归测试 |
 | [deploy/opi4](deploy/opi4/README.md) | 当前交付包与设备安装脚本 |
 | [config](config/README.md) | 本地签名、身份与维护配置说明；实际材料被 Git 忽略 |

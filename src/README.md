@@ -1,6 +1,6 @@
 # 生产源码
 
-C11 守护进程（API 21）、Android 后台/控制台和独立 Phone UI（minSdk 26、targetSdk 27），运行目标为 RK3399 / Android 8.1。
+C11 守护进程（API 21）、Android 后台/控制台、独立电话/音乐 UI 和导航桥（minSdk 26、targetSdk 27），运行目标为 RK3399 / Android 8.1。
 
 | 模块 | 职责 |
 |---|---|
@@ -17,6 +17,8 @@ C11 守护进程（API 21）、Android 后台/控制台和独立 Phone UI（minS
 | [android_encoder](android_encoder/README.md) | MediaCodec helper |
 | [android_audio_capture](android_audio_capture/README.md) | 音频、定位、应用集成与控制台 |
 | android_phone | 独立电话 UI，通过同签名 Provider 使用 Audio 后台 |
+| [android_music](android_music/README.md) | 独立蓝牙音乐 UI，共享 Audio 的媒体控制令牌 |
+| [android_navigation_bridge](android_navigation_bridge/README.md) | 平台签名的百度车机导航接口 |
 
 生产编译清单以 [build.ps1](../scripts/build.ps1) 为准。`iap2ident.c` 是历史实验编码器，不参与当前会话；生产不启用 `CARPLAY_AUDIO_TESTING`、`AIRPLAY_TEST_VIDEO`。
 

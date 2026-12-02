@@ -14,6 +14,7 @@ for fn in capture_stock_gadget write_stock_state stock_gadget_is_modified \
     setup_kernel_ptp release_kernel_ptp \
     detach_udc \
     udc_state udc_speed charger_type cc_state record_udc_state udc_observer \
+    record_configured_uptime \
     start_udc_observer stop_udc_observer; do
     sed -n "/^$fn() {/,/^}/p" "$supervisor" >> "$tmp/functions.sh"
 done
@@ -384,6 +385,13 @@ grep -q 'state=addressed' "$USB_STATE_LOG" || {
 grep -q 'state=configured speed=high-speed' "$USB_STATE_LOG" || {
     echo 'FAIL: configured transition missing' >&2; exit 1;
 }
+read -r recorded_boot recorded_uptime < "$LAST_CONFIGURED_STAMP"
+[ "$recorded_boot" = "$(cat /proc/sys/kernel/random/boot_id)" ] || {
+    echo 'FAIL: observer did not save the current boot identity' >&2; exit 1;
+}
+case "$recorded_uptime" in
+    ''|*[!0-9]*) echo 'FAIL: observer did not save a valid uptime' >&2; exit 1 ;;
+esac
 grep -q 'state=configured speed=high-speed charger=SDP' "$USB_STATE_LOG" || {
     echo 'FAIL: charger change was not recorded' >&2; exit 1;
 }

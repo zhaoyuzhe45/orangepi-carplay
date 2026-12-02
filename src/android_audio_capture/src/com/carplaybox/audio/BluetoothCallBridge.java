@@ -4,6 +4,9 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothProfile;
 import android.content.Context;
+import android.content.BroadcastReceiver;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.os.Handler;
 import android.os.SystemClock;
 import android.util.Log;
@@ -26,7 +29,19 @@ final class BluetoothCallBridge implements AutoCloseable {
     private long lastTone=-10000;
     private String selected;
     private boolean autoConnect;
-    private final BluetoothCalls.Reconnect reconnect=new BluetoothCalls.Reconnect();
+    private final BluetoothCalls.Reconnect reconnect;
+    private boolean savedPause;
+    private static final String CONNECTION_CHANGED="android.bluetooth.headsetclient.profile.action.CONNECTION_STATE_CHANGED";
+    private final BroadcastReceiver connectionEvents=new BroadcastReceiver() {
+        @Override public void onReceive(Context c,Intent event) {
+            if(!running || !CONNECTION_CHANGED.equals(event.getAction()))return;
+            BluetoothDevice device=event.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+            if(device==null || !device.getAddress().equals(selected))return;
+            reconnect.observe(event.getIntExtra(BluetoothProfile.EXTRA_STATE,-1),SystemClock.elapsedRealtime());
+            savePause();
+            sample(false);
+        }
+    };
     private volatile PhoneState state;
     private String lastLog="";
     static BluetoothCallBridge current() { return instance; }
@@ -45,9 +60,17 @@ final class BluetoothCallBridge implements AutoCloseable {
         this.context=context.getApplicationContext();
         selected=context.getSharedPreferences(PREFS,0).getString("phone","");
         autoConnect=context.getSharedPreferences(PREFS,0).getBoolean("auto_connect",false);
+        savedPause=selected.equals(context.getSharedPreferences(PREFS,0).getString("reconnect_phone","")) &&
+                context.getSharedPreferences(PREFS,0).getBoolean("reconnect_paused",false);
+        reconnect=new BluetoothCalls.Reconnect(savedPause);
         publish("蓝牙电话正在启动",Collections.emptyList(),Collections.emptyList(),false,false,0);
     }
-    void start() { if(running)return;running=true;instance=this;handler.post(poll); }
+    void start() {
+        if(running)return;running=true;instance=this;
+        context.registerReceiver(connectionEvents,new IntentFilter(CONNECTION_CHANGED),
+                "android.permission.BLUETOOTH",handler);
+        handler.post(poll);
+    }
     private final Runnable poll=new Runnable() {
         @Override public void run() { if(!running)return;sample();handler.postDelayed(this,1000); }
     };
@@ -98,14 +121,17 @@ final class BluetoothCallBridge implements AutoCloseable {
             if(selected.isEmpty()) { publish("请选择已配对手机",phones,calls,false,false,0);return; }
             BluetoothDevice device=adapter.getRemoteDevice(selected);
             int connection=profile.getConnectionState(device);
-            if(allowReconnect && reconnect.due(autoConnect,connection==BluetoothProfile.STATE_CONNECTED,
-                    connection==BluetoothProfile.STATE_CONNECTING || connection==BluetoothProfile.STATE_DISCONNECTING,
-                    SystemClock.elapsedRealtime()) && device.getBondState()==BluetoothDevice.BOND_BONDED) {
+            reconnect.observe(connection,SystemClock.elapsedRealtime());
+            if(allowReconnect && device.getBondState()==BluetoothDevice.BOND_BONDED &&
+                    reconnect.due(autoConnect,connection,SystemClock.elapsedRealtime())) {
                 boolean queued=(Boolean)onDevice("connect",device);
+                if(!queued)reconnect.failed(SystemClock.elapsedRealtime());
                 Log.i(TAG,"Selected phone reconnect queued="+queued);
             }
+            savePause();
             if(connection!=BluetoothProfile.STATE_CONNECTED) {
-                publish(connection==BluetoothProfile.STATE_CONNECTING?"正在连接手机电话服务":"手机电话服务未连接",phones,calls,false,false,0);return;
+                publish(reconnect.paused()?"手机连续未接受电话连接，自动连接已暂停；开启手机电话权限后点击连接":
+                    connection==BluetoothProfile.STATE_CONNECTING?"正在连接手机电话服务":"手机电话服务未连接",phones,calls,false,false,0);return;
             }
             // Android 8.1 setAudioRouteAllowed is a no-op in HeadsetClientService.
             // Do not call it or assume the identically named resource is enforced.
@@ -152,7 +178,13 @@ final class BluetoothCallBridge implements AutoCloseable {
     private void setAutoConnect(boolean enabled) {
         autoConnect=enabled;
         context.getSharedPreferences(PREFS,0).edit().putBoolean("auto_connect",enabled).apply();
-        if(!enabled)reconnect.due(false,false,false,SystemClock.elapsedRealtime());
+        reconnect.reset();savePause();
+    }
+    private void savePause() {
+        if(savedPause==reconnect.paused() && selected.equals(context.getSharedPreferences(PREFS,0).getString("reconnect_phone","")))return;
+        savedPause=reconnect.paused();
+        context.getSharedPreferences(PREFS,0).edit().putBoolean("reconnect_paused",savedPause).putString("reconnect_phone",selected).apply();
+        Log.i(TAG,"HFP auto-connect paused="+savedPause);
     }
     String command(String action,String expectedDevice,String argument) {
         // Disable before sampling, so a manual disconnect cannot enqueue a reconnect.
@@ -167,8 +199,12 @@ final class BluetoothCallBridge implements AutoCloseable {
             if("connect".equals(action)) {
                 setAutoConnect(true);
                 if(state.connected)return "手机电话服务已连接";
-                reconnect.due(true,false,false,now);
+                int connection=profile.getConnectionState(device);
+                if(connection!=BluetoothProfile.STATE_DISCONNECTED)return "电话连接正在变化，请稍候";
+                reconnect.due(true,connection,now);
                 accepted=(Boolean)onDevice("connect",device);
+                if(!accepted)reconnect.failed(now);
+                savePause();
             } else if("disconnect".equals(action)) {
                 if(!state.connected)return "手机电话服务未连接";
                 accepted=(Boolean)onDevice("disconnect",device);
@@ -223,6 +259,7 @@ final class BluetoothCallBridge implements AutoCloseable {
         } catch(Exception e) { lastTone=now;return "按键结果未确认，不会自动重试"; }
     }
     @Override public void close() {
+        if(running)context.unregisterReceiver(connectionEvents);
         running=false;handler.removeCallbacksAndMessages(null);
         if(instance==this)instance=null;
         if(adapter!=null && profile!=null)adapter.closeProfileProxy(HEADSET_CLIENT,profile);

@@ -44,9 +44,9 @@ pass "attach grace defaults to ${ms}ms and stays overridable"
 # ---- 2. measured from the last configured event --------------------------
 stamp=$(line_of '^LAST_CONFIGURED_STAMP=')
 [ -n "$stamp" ] || fail "there is no record of when the head unit last configured us"
-grep -q '> "\$LAST_CONFIGURED_STAMP"' "$source_file" ||
+grep -q '^            record_configured_uptime$' "$source_file" ||
 	fail "nothing ever writes LAST_CONFIGURED_STAMP; the grace would never arm"
-writer=$(grep -n '> "\$LAST_CONFIGURED_STAMP"' "$source_file" | head -1 | cut -d: -f1)
+writer=$(line_of '^            record_configured_uptime$')
 conf=$(grep -n 'if \[ "\$current" = configured \]' "$source_file" | head -1 | cut -d: -f1)
 [ -n "$conf" ] || fail "the UDC observer no longer watches for 'configured'"
 [ "$writer" -gt "$conf" ] ||
@@ -75,4 +75,85 @@ grep -q 'sleep "\$_remaining"' "$source_file" ||
 	fail "the wait does not sleep the remaining time"
 pass "only the remaining part of the window is waited out"
 
+# Exercise the actual reader with a controlled boot identity and monotonic
+# clock. No USB access or real sleeping is allowed in these regressions.
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/carplay-attach-grace.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+for fn in attach_grace_wait record_configured_uptime; do
+    sed -n "/^$fn() {/,/^}/p" "$source_file" >> "$tmp/functions.sh"
+done
+. "$tmp/functions.sh"
+LAST_CONFIGURED_STAMP=$tmp/last-configured.uptime
+ATTACH_GRACE_MS=45000
+TEST_BOOT=aaaaaaaa-1111-2222-3333-444444444444
+TEST_NOW=39
+cat() {
+    if [ "$*" = /proc/sys/kernel/random/boot_id ]; then
+        [ -n "$TEST_BOOT" ] || return 1
+        printf '%s\n' "$TEST_BOOT"
+    else
+        command cat "$@"
+    fi
+}
+cut() {
+    if [ "$*" = '-d. -f1 /proc/uptime' ]; then
+        printf '%s\n' "$TEST_NOW"
+    else
+        command cut "$@"
+    fi
+}
+sleep() { printf '%s\n' "$*" >> "$tmp/sleeps"; }
+log_event() { printf '%s\n' "$*" >> "$tmp/events"; }
+expect_wait() {
+    : > "$tmp/sleeps"
+    attach_grace_wait
+    actual=$(cat "$tmp/sleeps")
+    [ "$actual" = "$1" ] || fail "$2: expected wait '${1:-none}', got '${actual:-none}'"
+    pass "$2"
+}
+
+# Reproduce the field failure: a numeric stamp from an earlier boot at 27 s
+# must not make a new boot at 39 s sleep another 33 s.
+printf '27\n' > "$LAST_CONFIGURED_STAMP"
+expect_wait '' 'legacy timestamp cannot delay a new boot'
+printf '%s 27\n' bbbbbbbb-1111-2222-3333-444444444444 > "$LAST_CONFIGURED_STAMP"
+expect_wait '' 'another boot cannot delay attachment'
+
+printf '%s 27\n' "$TEST_BOOT" > "$LAST_CONFIGURED_STAMP"
+expect_wait 33 'same boot waits only the remaining protection window'
+TEST_NOW=71
+expect_wait 1 'same boot retains the last second of protection'
+TEST_NOW=72
+expect_wait '' 'expired protection does not wait'
+TEST_NOW=26
+expect_wait '' 'future timestamp does not wait'
+TEST_NOW=39
+ATTACH_GRACE_MS=0
+expect_wait '' 'bench override disables protection'
+ATTACH_GRACE_MS=45000
+TEST_BOOT=
+expect_wait '' 'unavailable boot identity does not reuse a timestamp'
+TEST_BOOT=aaaaaaaa-1111-2222-3333-444444444444
+
+for invalid in '' "$TEST_BOOT" "$TEST_BOOT nope" "$TEST_BOOT -1" \
+    "$TEST_BOOT 027" "$TEST_BOOT 999999999999999999999999" "$TEST_BOOT 27 extra"; do
+    printf '%s\n' "$invalid" > "$LAST_CONFIGURED_STAMP"
+    expect_wait '' 'malformed record does not arm protection'
+done
+rm -f "$LAST_CONFIGURED_STAMP"
+expect_wait '' 'missing record does not delay first attachment'
+
+TEST_NOW=100
+record_configured_uptime
+[ "$(cat "$LAST_CONFIGURED_STAMP")" = "$TEST_BOOT 100" ] ||
+    fail 'configured event did not persist boot identity with uptime'
+TEST_NOW=110
+# Reload functions to model a supervisor restart without a system reboot.
+( . "$tmp/functions.sh"; expect_wait 35 'service restart preserves protection in the same boot' )
+TEST_BOOT=bbbbbbbb-1111-2222-3333-444444444444
+TEST_NOW=105
+expect_wait '' 'system restart ignores a valid record from the previous boot'
+record_configured_uptime
+TEST_NOW=115
+expect_wait 35 'a configured event in the new boot arms its own protection'
 pass "all attach-grace guards hold"

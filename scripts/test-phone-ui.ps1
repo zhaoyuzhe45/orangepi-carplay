@@ -5,10 +5,10 @@ $out=Join-Path $root 'build/phone-ui-20261112'
 $jdk=$env:JAVA_HOME
 $env:JAVA_HOME=$jdk
 New-Item -ItemType Directory -Force "$out/model-tests" | Out-Null
-$sources=@('src/android_audio_capture/src/com/carplaybox/audio/BluetoothCalls.java','src/android_audio_capture/src/com/carplaybox/audio/PhoneUiModel.java','src/android_audio_capture/src/com/carplaybox/audio/PhoneContacts.java','tests/PhoneUiModelTest.java','tests/BluetoothCallsTest.java','tests/PhoneContactsTest.java') | ForEach-Object { Join-Path $root $_ }
+$sources=@('src/android_audio_capture/src/com/carplaybox/audio/BluetoothCalls.java','src/android_audio_capture/src/com/carplaybox/audio/BluetoothMusicPolicy.java','src/android_audio_capture/src/com/carplaybox/audio/PhoneUiModel.java','src/android_audio_capture/src/com/carplaybox/audio/PhoneContacts.java','tests/PhoneUiModelTest.java','tests/BluetoothCallsTest.java','tests/BluetoothMusicPolicyTest.java','tests/PhoneContactsTest.java') | ForEach-Object { Join-Path $root $_ }
 & "$jdk/bin/javac.exe" -encoding UTF-8 -d "$out/model-tests" @sources
 if($LASTEXITCODE){throw 'Model compilation failed'}
-foreach($test in @('PhoneUiModelTest','BluetoothCallsTest','PhoneContactsTest')) {
+foreach($test in @('PhoneUiModelTest','BluetoothCallsTest','BluetoothMusicPolicyTest','PhoneContactsTest')) {
     & "$jdk/bin/java.exe" -cp "$out/model-tests" "com.carplaybox.audio.$test"
     if($LASTEXITCODE){throw "Failed $test"}
 }

@@ -6,6 +6,8 @@ param(
     [string]$ExpectedProduct = '',
     [string]$AudioApk = '',
     [string]$PhoneApk = '',
+    [string]$MusicApk = '',
+    [string]$NavigationApk = '',
     [switch]$SkipAudioApp,
     [switch]$InstallBoot,
     [switch]$InstallVehicleGnss,
