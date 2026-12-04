@@ -297,6 +297,7 @@ if pm path com.carplaybox.audio >/dev/null 2>&1; then
     pm grant com.carplaybox.audio android.permission.ACCESS_COARSE_LOCATION || true
     pm grant com.carplaybox.audio android.permission.READ_PHONE_STATE || true
     pm grant com.carplaybox.audio android.permission.READ_CONTACTS || true
+    pm grant com.carplaybox.audio android.permission.DUMP || echo "warning: Bluetooth music gain requires audio session diagnostics" >&2
     appops set com.carplaybox.audio MOCK_LOCATION allow ||
         echo "warning: enable the car GPS provider app-op after the APK is registered" >&2
     appops write-settings || echo "warning: app-op settings could not be flushed" >&2

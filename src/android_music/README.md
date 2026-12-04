@@ -2,8 +2,10 @@
 
 独立桌面应用 `com.carplaybox.music`，与 Audio 使用同一签名。通过私有 Provider 控制当前配对手机的媒体通道。默认停用；点「激活」并连上媒体才暂停盒子里的音乐一次；点「停用」让手机自行选择其他输出。激活状态下手机拒绝连接时，开启手机的“媒体音频”再点「重试」。播放键独立控制手机，不改变激活状态。
 
+手机蓝牙音乐的目标增益固定为 +6.02 dB，由盒子后台仅对当前 A2DP 立体声媒体音轨应用；退出界面仍然生效，不改变本地音乐、导航、电话或系统总音量。
+
 圆角方形桌面图标；横屏支持触摸与旋钮。封面圆形显示，无封面显示音乐符号，播放旋转、暂停归正。播放按钮和 CarPlay 共用实际 A2DP 流状态；手机没有有效曲目信息时显示“手机音频”，不推算进度。
 
-只显示手机元数据中已有的歌词，支持纯文本和 LRC；没有歌词就隐藏，不联网获取。当前固件的标准 AVRCP 通道通常不提供歌词或封面，界面兼容不代表手机一定会发送。
+封面优先使用手机提供的图片。开启「联网封面」（默认关闭）后，手机只传曲目信息时按歌名和歌手查询酷狗；有专辑名时还须匹配专辑。酷狗未找到图片或不可用时，再查 MusicBrainz 和 Cover Art Archive。没有匹配图片时显示音乐符号。歌词只显示手机提供的纯文本或 LRC，不联网获取。
 
-构建：`scripts/build-music-apk.ps1`；歌词测试：`scripts/test-music-ui.ps1`；可加 `-BuildDeviceProbe` 构建只读音频流探针。系统蓝牙依赖见 [bluetooth-music](../../system-patch/bluetooth-music/README.md)。
+构建：`scripts/build-music-apk.ps1`。运行 `scripts/test-music-ui.ps1` 检查歌词、封面匹配、蓝牙输出和增益会话选择；加 `-BuildDeviceProbe` 可构建只读音频流探针。系统蓝牙依赖见 [bluetooth-music](../../system-patch/bluetooth-music/README.md)。

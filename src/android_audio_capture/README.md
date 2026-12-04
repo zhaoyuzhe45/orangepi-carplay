@@ -11,6 +11,7 @@
 | VehicleLocationService / VehicleAndroidProvider / VehicleGnssChannel | NMEA 合并、标准 GNSS 通道、权限及 provider 生命周期 |
 | AppIntegrationService | MediaSession、歌名封面、队列、导航广播与通信状态 |
 | BluetoothCallBridge / BluetoothContacts | 单路电话控制、DTMF 与 PBAP 同步 |
+| BluetoothMusicGain / BluetoothGainSession | 仅为系统蓝牙进程中唯一活动的立体声音乐会话施加 +6.02 dB；无法确认目标时不加增益。安装脚本授予 `DUMP` 权限以识别会话。 |
 | BluetoothNetworkBridge / BluetoothPanPolicy | Wi-Fi 优先、手机蓝牙 PAN 备用与自动重连；后台线程处理 |
 | BootReceiver / CarPlayServices | 开机或更新后启动后台服务 |
 | MainActivity / MediaQueueActivity | 控制台、日志、电话摘要与全屏播放队列 |

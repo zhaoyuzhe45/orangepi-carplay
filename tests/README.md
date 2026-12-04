@@ -17,7 +17,7 @@
 | `scripts/test-shared-microphone-relay.ps1` | 多读者音频转发 |
 | `python tests/test_bluetooth_classic_patch.py` | ARM64 蓝牙补丁仿真 |
 | `python tests/test_bluetooth_avrcp_patch.py` | AVRCP 失败重试、Sink SDP 与原 Source 路径指令仿真，需 Unicorn |
-| `scripts/test-music-ui.ps1` | 可选歌词、LRC 时序；加 `-BuildDeviceProbe` 构建只读 A2DP 流状态探针 |
+| `scripts/test-music-ui.ps1` | 歌词与 LRC 时序、封面匹配、蓝牙输出及增益会话隔离；加 `-BuildDeviceProbe` 构建只读 A2DP 流状态探针 |
 | `scripts/build-navigation-apk.ps1` | 百度导航状态、距离与过期测试，并构建平台签名桥 |
 | `python tests/vehicle_android_provider_test.py` | Android 定位 provider 生命周期；需要 JDK |
 | `python3 tests/run_review_fixes.py` | Linux/WSL 连接、显示、输入回归；`--baseline` 验证保留故障基线 |
@@ -36,6 +36,7 @@ shell 的 mDNS 用例需要 root 创建隔离网络，`usb_role_switch_test.sh` 
 `-BuildDeviceProbe` 只构建探针，安装和执行另行进行。探针依赖 `build/android-audio/classes`，电话探针还依赖 Phone classes；先运行相应 APK 构建。设备脚本可能重启服务、切换网络或注入位置，应在相应台架条件下执行。
 
 - `device/`：USB、NCM、输入、单例与恢复检查。
+- `MusicOnlineCoverProbe.java`：在联网盒子上加载 Music APK，按两首曲目的歌名、歌手和专辑查询，检查能否解码为图片。此项不在本地回归中运行。
 - `carplay_scaled_encoder_probe.c`、`carplay_display_device_probe.c`：编码尺寸与物理切换。
 - `scripts/build-vehicle-gnss-probe.ps1`：固定坐标 GNSS 探针，仅在盒子未接车时运行；完成后卸载探针、清除测试位置缓存并恢复 GPS 开关。
 - `BluetoothNetworkDeviceTest`：真实手机共享与 Wi-Fi 切换，可能中断远程 ADB；结束后恢复后台服务。

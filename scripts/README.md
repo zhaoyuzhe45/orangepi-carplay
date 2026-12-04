@@ -10,7 +10,7 @@
 | build.ps1 | `-Architecture All/AArch64/ARMv7` 编译 native；仅 AArch64 可加 `-PublishFinal` 同时更新主程序和编码器 JAR |
 | build-encoder.ps1 | 生成 MediaCodec helper；`-OutputJar` 指定输出，不自动部署 |
 | build-audio-apk.ps1 / build-phone-apk.ps1 | 生成签名 APK，默认写 deploy/opi4/apk |
-| build-music-apk.ps1 / test-music-ui.ps1 | 独立蓝牙音乐 UI、歌词测试及可选音频流探针 |
+| build-music-apk.ps1 / test-music-ui.ps1 | 构建蓝牙音乐应用；检查歌词、封面匹配、输出和增益；可选构建音频流探针 |
 | build-navigation-apk.ps1 | 平台签名的百度导航桥及状态模型测试 |
 | build-bluetooth-avrcp.ps1 / build-bluetooth-music.ps1 | 当前固件的 Sink/AVRCP、焦点和音频流状态适配，见 system-patch/bluetooth-music |
 | build-vehicle-gnss.ps1 / fetch-gnss-build-headers.py | 当前 Android 8.1 固件的 GNSS HAL 构建及头文件准备 |

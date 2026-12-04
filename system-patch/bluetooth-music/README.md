@@ -8,7 +8,7 @@
 
 - `build-bluetooth-overlay.ps1`：启用 Sink、AVRCP 和媒体浏览服务，保留 HFP/PBAP；安装脚本还显式启用系统组件。
 - `build-bluetooth-avrcp.ps1`：在 Classic 兼容库基础上修复失败连接占位和 Sink SDP 能力解析。汇编与脚本中的指令逐字节核对，原库 SHA256 不匹配则拒绝处理。
-- `build-bluetooth-music.ps1`：手机音频流只能在本地输出和媒体会话空闲时申请焦点；主动切换和暂停本地音乐由蓝牙音乐界面的「激活」控制。重连时不向桌面发布只有占位歌名的曲目。PBAP 账户认证服务随安装启用，系统拒绝账户操作时跳过本次操作，保留其他蓝牙服务。
+- `build-bluetooth-music.ps1`：按实际播放状态决定手机媒体能否出声；已暂停的播放器、蓝牙自己的音轨和虚拟麦克风不占用本地输出。读取不到播放状态时改查媒体会话。只有手动「激活」会主动暂停本地音乐。重连时不向桌面发布占位曲目；系统拒绝 PBAP 账户操作时保留其他蓝牙服务。
 
 构建系统 APK 需原厂 `Bluetooth.apk`、从对应 `Bluetooth.vdex` 提取并去快速化的 `Bluetooth_classes.dex`、apktool 2.6.0、可运行 apktool 的 JDK，以及匹配平台的 pk8/pem。脚本校验原件和解码源码哈希；所有第三方原件、解码目录、平台密钥和生成 APK 都留在被忽略的本地目录。
 

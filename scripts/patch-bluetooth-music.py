@@ -16,7 +16,7 @@ def patch(source):
     gate='Lcom/carplaybox/bt/PhoneStreamGate;'
     contract='Lcom/carplaybox/bt/PhoneStreamGate$Sink;'
     prefix=prefix.replace('# annotations','.implements '+contract+'\n\n# annotations',1)
-    prefix=prefix.replace('# instance fields','# instance fields\n.field private mediaGate:'+gate,1)
+    prefix=prefix.replace('# instance fields','# instance fields\n.field private focusInterrupted:Z\n.field private mediaGate:'+gate,1)
     end=prefix.index('    return-void',prefix.index('.method public constructor'))
     prefix=prefix[:end]+f"""    new-instance v0, {gate}
     invoke-direct {{v0, p2, p0, p0}}, {gate}-><init>(Landroid/content/Context;Landroid/os/Handler;{contract})V
@@ -39,13 +39,27 @@ def patch(source):
     method=method[:a]+block+method[b:]
     for label in (':pswitch_1',':pswitch_3',':pswitch_5',':pswitch_6',':pswitch_b',':pswitch_c'):
         marker='    '+label+'\n';method=method.replace(marker,marker+'    '+call('stop')+'\n',1)
+    # AVRCP state can lag or disagree with A2DP (short-video players). Release on
+    # actual stream stop instead; explicit local PAUSE and focus loss still win.
+    marker='    :pswitch_5\n'
+    method=method.replace(marker,marker+f'    iget-boolean v0, p0, {OWNER}->mStreamAvailable:Z\n    if-nez v0, :goto_0\n',1)
+    # Oreo leaves mAudioFocus at GAIN while ducked or transiently interrupted.
+    # Do not reset track gain behind navigation; its gain callback owns the resume.
+    for label,value in ((':pswitch_9',1),(':pswitch_b',1),(':pswitch_a',0),(':pswitch_c',0),(':pswitch_6',0)):
+        marker='    '+label+'\n'
+        method=method.replace(marker,marker+f'    const/4 v0, {value}\n    iput-boolean v0, p0, {OWNER}->focusInterrupted:Z\n',1)
     method=method.replace('goto :goto_0','goto/16 :goto_0')
     method+=f"""
 .method public takeFocus()Z
     .locals 2
     const/4 v1, 0x1
+    iget-boolean v0, p0, {OWNER}->focusInterrupted:Z
+    if-nez v0, :no
     iget v0, p0, {OWNER}->mAudioFocus:I
-    if-eq v0, v1, :yes
+    if-ne v0, v1, :check_focus
+    invoke-direct {{p0}}, {OWNER}->startFluorideStreaming()V
+    goto :yes
+    :check_focus
     if-nez v0, :no
     invoke-direct {{p0}}, {OWNER}->requestAudioFocus()I
     move-result v0
@@ -59,13 +73,15 @@ def patch(source):
 """
     # A user PAUSE releases focus; a framework transient interruption retains
     # its pending resume (navigation/notifications must not terminate that lease).
-    for label, following in ((':pswitch_3', ':pswitch_4'), (':pswitch_5', ':pswitch_6')):
+    for label, following in ((':pswitch_1', ':pswitch_2'), (':pswitch_3', ':pswitch_4'), (':pswitch_5', ':pswitch_6')):
         a, b = method.index('    '+label+'\n'), method.index('    '+following+'\n')
         block = method[a:b]
         old = f'    invoke-direct {{p0}}, {OWNER}->stopAvrcpUpdates()V'
         if block.count(old) != 1:
             raise ValueError('Pause block differs')
         release = (f'    iget-boolean v2, p0, {OWNER}->mSentPause:Z\n'
+                   '    if-nez v2, :goto_0\n'
+                   f'    iget-boolean v2, p0, {OWNER}->focusInterrupted:Z\n'
                    '    if-nez v2, :goto_0\n'
                    f'    invoke-direct {{p0}}, {OWNER}->abandonAudioFocus()V')
         method = method[:a] + block.replace(old, old+'\n\n'+release) + method[b:]

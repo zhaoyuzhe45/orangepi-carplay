@@ -20,6 +20,7 @@ final class BluetoothMusicBridge implements AutoCloseable {
     private final Context context;
     private final HandlerThread thread=new HandlerThread("carplay-bluetooth-music");
     private final BluetoothMusicPolicy policy=new BluetoothMusicPolicy();
+    private final BluetoothMusicGain gain;
     private final SharedPreferences prefs,phonePrefs;
     private BluetoothCalls.Reconnect reconnect;
     private Handler handler;
@@ -66,6 +67,7 @@ final class BluetoothMusicBridge implements AutoCloseable {
     }
     BluetoothMusicBridge(Context context) {
         this.context=context.getApplicationContext();
+        gain=new BluetoothMusicGain(this.context);
         prefs=context.getSharedPreferences("carplay_bluetooth_music",0);
         phonePrefs=context.getSharedPreferences("carplay_bluetooth",0);
         selected=phonePrefs.getString("phone","");
@@ -129,6 +131,7 @@ final class BluetoothMusicBridge implements AutoCloseable {
         boolean named=m!=null && !metadataText(m.getString(MediaMetadata.METADATA_KEY_TITLE)).isEmpty();
         policy.update(connected,state,streaming,named,SystemClock.elapsedRealtime());
         phonePlaying=policy.playing();
+        gain.playing(connected && enabled && phonePlaying);
         streamOnly=policy.streamOnly();
         if(before!=phonePlaying)Log.i(TAG,"Playback="+phonePlaying+" stream="+streaming+" avrcp="+state);
     }
@@ -269,6 +272,7 @@ final class BluetoothMusicBridge implements AutoCloseable {
     private final Runnable poll=new Runnable(){@Override public void run(){if(!running)return;tick();handler.postDelayed(this,500);}};
     @Override public void close() {
         if(!running)return;running=false;phonePlaying=false;mediaConnected=false;instance=null;
+        gain.close();
         handler.post(()->{
             browserGeneration++;
             handler.removeCallbacks(poll);

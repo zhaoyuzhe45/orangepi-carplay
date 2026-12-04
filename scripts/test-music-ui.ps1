@@ -10,6 +10,14 @@ New-Item -ItemType Directory -Force "$out/model" | Out-Null
 if($LASTEXITCODE){throw 'Lyrics test compilation failed'}
 & "$jdk/bin/java.exe" -cp "$out/model" com.carplaybox.audio.MusicLyricsTest
 if($LASTEXITCODE){throw 'Lyrics tests failed'}
+& "$jdk/bin/javac.exe" -encoding UTF-8 -d "$out/model" "$root/system-patch/bluetooth-music/java/OutputPolicy.java" "$root/src/android_music/src/com/carplaybox/audio/CoverMatch.java" "$root/tests/BluetoothOutputAndCoverTest.java"
+if($LASTEXITCODE){throw 'Bluetooth output/cover test compilation failed'}
+& "$jdk/bin/java.exe" -cp "$out/model" com.carplaybox.bt.BluetoothOutputAndCoverTest
+if($LASTEXITCODE){throw 'Bluetooth output/cover tests failed'}
+& "$jdk/bin/javac.exe" -encoding UTF-8 -d "$out/model" "$root/src/android_audio_capture/src/com/carplaybox/audio/BluetoothGainSession.java" "$root/tests/BluetoothGainSessionTest.java"
+if($LASTEXITCODE){throw 'Bluetooth gain test compilation failed'}
+& "$jdk/bin/java.exe" -cp "$out/model" com.carplaybox.audio.BluetoothGainSessionTest
+if($LASTEXITCODE){throw 'Bluetooth gain session tests failed'}
 if(-not $BuildDeviceProbe){return}
 $sdk=Get-BoxSdkRoot
 $bt=Join-Path $sdk 'build-tools/30.0.2'
