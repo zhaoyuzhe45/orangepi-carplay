@@ -58,6 +58,8 @@ Audio APK 使用一次板载采集向多个普通录音应用分发。共享本�
 
 ## 运行
 
+安装后，Rockchip 的 `hwc_debug` 默认只记录 INFO 及以上级别，保留警告和错误。需要逐帧图层日志时，在盒子的 root shell 执行 `setprop persist.log.tag.hwc_debug D`；排查后用 `setprop persist.log.tag.hwc_debug I` 恢复默认。此设置重启后保留，重新安装也会保留已设定的级别。
+
 `carplay_box` 由 init 启动，supervisor 管理主进程与 USB 角色；先呈现 Apple gadget，收到有效请求后切换 Host，失败按预算恢复。Audio 的音频、定位和应用集成服务开机自启，Phone UI 不强制弹出。控制 API 监听 `127.0.0.1:49152`。
 
 USB 再次呈现的 45 秒保护窗口仅使用同一 boot ID 的连接时间；服务重启保留保护，系统重启忽略旧记录，首次连接不因此等待。

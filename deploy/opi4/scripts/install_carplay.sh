@@ -307,6 +307,10 @@ if pm path com.carplaybox.audio >/dev/null 2>&1; then
         echo "warning: vehicle location service could not be started yet" >&2
 fi
 if start_supervisor; then
+    # Rockchip HWC logs every layer at DEBUG. Keep an explicit diagnostic override.
+    if [ -z "$(getprop persist.log.tag.hwc_debug)" ]; then
+        setprop persist.log.tag.hwc_debug I || echo "warning: could not set hwc_debug log level" >&2
+    fi
     exit 0
 fi
 echo "supervisor failed to start" >&2
