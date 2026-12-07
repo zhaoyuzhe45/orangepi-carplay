@@ -38,7 +38,8 @@ public final class MediaCaptureTuningTest {
         for (String field : new String[]{"tid=123", "baseNice=0", "nice=-16", "enabled=true",
                 "frames=3", "shortFrames=1", "missingSamples=6", "maxReadGapUs=38000",
                 "gapsOver30Ms=1", "socketWrites=2", "maxSocketWriteUs=5000",
-                "reserveFrames=2", "queuedSamples=2", "bufferUnderruns=0", "bufferWaitFrames=1"}) {
+                "reserveFrames=2", "queuedSamples=2", "bufferUnderruns=0", "bufferWaitFrames=1",
+                "driftCompressedPairs=0", "driftExpandedPairs=0"}) {
             check(snapshot.contains(field), "missing " + field + ": " + snapshot);
         }
         System.out.println("media capture: scheduling, fallback and timing counters passed");

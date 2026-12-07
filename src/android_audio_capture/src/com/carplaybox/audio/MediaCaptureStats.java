@@ -9,6 +9,7 @@ final class MediaCaptureStats {
     private long socketWrites, maxSocketWriteNanos;
     private int queuedSamples;
     private long bufferUnderruns, bufferDroppedSamples, bufferWaitFrames;
+    private long driftCompressedPairs, driftExpandedPairs;
 
     MediaCaptureStats(int tid, int baseNice, int nice, boolean enabled, int reserveFrames) {
         this.tid = tid;
@@ -35,6 +36,8 @@ final class MediaCaptureStats {
             bufferUnderruns = buffer.underruns();
             bufferDroppedSamples = buffer.droppedSamples();
             bufferWaitFrames = buffer.waitFrames();
+            driftCompressedPairs = buffer.compressedPairs();
+            driftExpandedPairs = buffer.expandedPairs();
         }
     }
 
@@ -57,6 +60,7 @@ final class MediaCaptureStats {
                 + " socketWrites=" + socketWrites + " maxSocketWriteUs=" + maxSocketWriteNanos / 1000
                 + " reserveFrames=" + reserveFrames + " queuedSamples=" + queuedSamples
                 + " bufferUnderruns=" + bufferUnderruns + " bufferDroppedSamples=" + bufferDroppedSamples
-                + " bufferWaitFrames=" + bufferWaitFrames;
+                + " bufferWaitFrames=" + bufferWaitFrames
+                + " driftCompressedPairs=" + driftCompressedPairs + " driftExpandedPairs=" + driftExpandedPairs;
     }
 }

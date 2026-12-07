@@ -18,6 +18,8 @@
 
 动态音频策略按锁串行创建/释放，录音启动失败有限重建。导航包未安装时使用单媒体 mix，所有播放器 mix 排除虚拟麦克风，避免回声。
 
+媒体缓冲按每秒平均水位补偿采集和发送的微小时钟偏差。长时间播放有卡响时，比较两次 `adb shell dumpsys activity service com.carplaybox.audio/.AudioCaptureService` 的 `mediaCapture`：`driftCompressedPairs`、`driftExpandedPairs` 是平滑校正量；`bufferDroppedSamples`、`bufferUnderruns` 分别是缓冲溢出丢样本数和供数不足次数。
+
 关闭设置中的“启用车机麦克风”，Android 应用继续走本地麦克风，盒子不会为录音切换车机主音频通道。开启此项并连接车机后，外部应用使用物理麦克风时即请求车载输入，支持前后台和常驻唤醒；最后一个应用结束录音后保留 250 ms，再释放。盒子自身采集、媒体回采以及通话上下行录制不会触发。音乐不因录音而静音；播放器的音频焦点处理和已有导航播报压低规则照常生效。不连接车机会使用原有 Android 输入。当前奥迪 legacy 协商在媒体与双向音频间切换：媒体为 48 kHz 立体声，启用车载麦克风时降为 16 kHz 单声道，常驻唤醒期间也如此。
 
 定位合并同一观察的 RMC/GGA，避免后到的 GGA 丢失速度；5 秒过期、无定位和断连撤销更新。当前固件优先通过车机 GNSS HAL 发布真实 gps，再由系统转发至 passive；发送 ACK 还须通过 gps 回读校验，passive 单独成功不算应用。保留旧硬件接口与 mock 路径。

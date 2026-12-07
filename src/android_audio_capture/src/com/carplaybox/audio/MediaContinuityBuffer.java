@@ -10,6 +10,9 @@ final class MediaContinuityBuffer {
     private short lastLeft, lastRight;
     private boolean ready, smoothNext;
     private long underruns, droppedSamples, waitFrames;
+    private long levelSum, compressedPairs, expandedPairs;
+    private int levelTicks, rate, credit;
+    private static final int WINDOW = 50, UNIT = 2048; // 1 second of 20 ms blocks
 
     static int reserveFrames(String setting) {
         if ("0".equals(setting)) return 0;
@@ -34,6 +37,7 @@ final class MediaContinuityBuffer {
             advance(excess);
             droppedSamples += excess;
             smoothNext = true;
+            resetDrift();
         }
         int tail = (int)((head + (long)size) % pcm.length);
         int first = Math.min(samples, pcm.length - tail);
@@ -49,21 +53,64 @@ final class MediaContinuityBuffer {
             smoothNext = true;
         }
         if (!ready || size < frameSamples) {
-            if (ready) underruns++;
+            if (ready) { underruns++; resetDrift(); }
             ready = false;
             waitFrames++;
             Arrays.fill(output, (short)0);
             if (lastLeft != 0 || lastRight != 0) smooth(output);
         } else {
-            int first = Math.min(frameSamples, pcm.length - head);
-            System.arraycopy(pcm, head, output, 0, first);
-            System.arraycopy(pcm, 0, output, first, frameSamples - first);
-            advance(frameSamples);
+            int adjust = driftAdjustment();
+            if (adjust == 0) {
+                int first = Math.min(frameSamples, pcm.length - head);
+                System.arraycopy(pcm, head, output, 0, first);
+                System.arraycopy(pcm, 0, output, first, frameSamples - first);
+            } else {
+                renderAdjusted(output, adjust);
+                if (adjust > 0) compressedPairs++; else expandedPairs++;
+            }
+            advance(frameSamples + 2 * adjust);
             if (smoothNext) smooth(output);
             smoothNext = false;
         }
         lastLeft = output[frameSamples - 2];
         lastRight = output[frameSamples - 1];
+    }
+
+    private void resetDrift() { levelSum = 0; levelTicks = rate = credit = 0; }
+
+    private int driftAdjustment() {
+        if (frameSamples < 6) return 0;
+        levelSum += (size - primeSamples) / 2;
+        if (++levelTicks == WINDOW) {
+            int error = (int)(levelSum / WINDOW);
+            int deadBand = frameSamples / 32; // about 1.25 ms either side of target
+            int outside = error > 0 ? Math.max(0, error - deadBand) : Math.min(0, error + deadBand);
+            rate = Math.max(-UNIT/4, Math.min(UNIT/4, outside));
+            levelSum = 0;
+            levelTicks = 0;
+        }
+        credit += rate;
+        if (credit >= UNIT) { credit -= UNIT; return size >= frameSamples + 2 ? 1 : 0; }
+        if (credit <= -UNIT) { credit += UNIT; return -1; }
+        return 0;
+    }
+
+    // Spread a one-pair correction across this block. Both channels follow the same
+    // interpolation phase; its endpoints land exactly on consecutive blocks' samples.
+    private void renderAdjusted(short[] out, int adjust) {
+        int intervals = out.length / 2 - 1, at = head;
+        out[0] = pcm[at]; out[1] = pcm[at + 1];
+        for (int i = 1; i <= intervals; i++) {
+            at += 2;
+            if (at == pcm.length) at = 0;
+            int neighbour = at + 2 * adjust;
+            if (neighbour == pcm.length) neighbour = 0;
+            if (neighbour < 0) neighbour += pcm.length;
+            for (int c = 0; c < 2; c++) {
+                int a = pcm[at+c], b = pcm[neighbour+c];
+                out[2*i+c] = (short)(a + (b-a) * (long)i / intervals);
+            }
+        }
     }
 
     private void advance(int samples) {
@@ -87,4 +134,6 @@ final class MediaContinuityBuffer {
     long underruns() { return underruns; }
     long droppedSamples() { return droppedSamples; }
     long waitFrames() { return waitFrames; }
+    long compressedPairs() { return compressedPairs; }
+    long expandedPairs() { return expandedPairs; }
 }
