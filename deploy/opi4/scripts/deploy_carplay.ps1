@@ -157,6 +157,11 @@ if ($actualProduct -ne $ExpectedProduct) {
 }
 Write-Host "Verified device identity: $actualProduct"
 
+if ($Arch -eq 'AArch64' -and $actualProduct -eq 'rk3399_mid') {
+    $compatPort = if ($env:ANDROID_ADB_SERVER_PORT) { [int]$env:ANDROID_ADB_SERVER_PORT } else { 5037 }
+    & (Join-Path $PSScriptRoot 'install-navigation-compat.ps1') -Device $Device -AdbPort $compatPort
+}
+
 $stage = '/data/local/tmp/carplay-stage'
 if ($uid -eq '0') {
     Invoke-Adb @('-s',$Device,'shell',"rm -rf $stage; mkdir -p $stage; chmod 700 $stage")

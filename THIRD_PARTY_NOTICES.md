@@ -20,6 +20,8 @@ GNSS 系统接口库、蓝牙原库、系统镜像和平台签名文件由使用
 
 高德、百度和腾讯车机导航接入仅包含本项目的接口适配代码，不分发地图应用、厂商 SDK、反编译工程或账号凭据。使用者自行安装相应版本的地图应用。
 
+`system-patch/headless-display/headless-composition.patch` 适配 Orange Pi 4 LTS 官方 Android 8.1 源码中的 Rockchip HWC 和 Android SurfaceFlinger。原文件的版权和许可声明保留在官方源码中。本仓库仅提供补丁、安装与验证工具，不分发固件源码包、原厂库或编译后的显示库。
+
 `tools/scrcpy`、frpc、DiPlay 测试 APK 和所有本机签名交付包均被 Git 忽略。需要时分别从 [scrcpy](https://github.com/Genymobile/scrcpy)、[frp](https://github.com/fatedier/frp)、DiPlay 获取，并遵循各自及其依赖的许可。发布二进制时另行提供相应源码、许可证和构建信息。
 
 ## 身份与品牌

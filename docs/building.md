@@ -73,6 +73,18 @@ GNSS 默认输出到 `build/vehicle-gnss`，蓝牙到 `build/bluetooth-classic`�
 
 ## 检查与组包
 
+AArch64 常规安装还需要两个匹配固件的显示库。使用 Orange Pi 4 LTS 官方 Android 8.1 源码树，在源码树根目录执行以下步骤（`BOXIDE` 指向本仓库的绝对路径）：
+
+```bash
+patch --dry-run -p1 < "$BOXIDE/system-patch/headless-display/headless-composition.patch"
+patch -p1 < "$BOXIDE/system-patch/headless-display/headless-composition.patch"
+source build/envsetup.sh
+lunch rk3399_mid-userdebug
+make -j3 hwcomposer.rk30board libsurfaceflinger
+```
+
+从 `out/target/product/rk3399_mid/obj/SHARED_LIBRARIES/` 取 `hwcomposer.rk30board_intermediates/hwcomposer.rk30board.so` 和 `libsurfaceflinger_intermediates/libsurfaceflinger.so`，放到 `deploy/opi4/bin/display/`。常规安装器核对已实测版本的 SHA256；不同工具链或固件产生的文件不能直接替换。只生成旧版单库 30 Hz 补丁不满足常规部署要求。台架验证和回退见[显示补丁说明](../system-patch/headless-display/README.md)。
+
 ```powershell
 python tests/test_source_release.py
 .\scripts\verify-syntax.ps1

@@ -6,6 +6,9 @@
 *.ps1 text eol=lf
 *.md text eol=lf
 *.patch text eol=lf
+# Unified diffs prefix an empty context line with a single space.
+system-patch/headless-display/headless-composition.patch whitespace=-blank-at-eol
+system-patch/headless-display/period.ld text eol=lf
 *.S text eol=lf
 SHA256SUMS text eol=lf
 config-used text eol=lf

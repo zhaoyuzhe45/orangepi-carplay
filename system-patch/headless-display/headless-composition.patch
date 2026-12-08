@@ -1,0 +1,89 @@
+--- a/frameworks/native/services/surfaceflinger/DisplayHardware/HWComposer.cpp
++++ b/frameworks/native/services/surfaceflinger/DisplayHardware/HWComposer.cpp
+@@ -602,15 +602,17 @@
+ 
+ #if RK_COMP_TYPE
+ bool HWComposer::hasBlitComposition(int32_t displayId) const {
+-    if (!isValidDisplay(displayId)) {
+-        ALOGE("getPresentFence failed for invalid display %d", displayId);
++    if (displayId == DisplayDevice::DISPLAY_ID_INVALID) return false;
++    if (!isValidDisplay(displayId)) {
++        ALOGE("hasBlitComposition: invalid display %d", displayId);
+         return false;
+     }
+     return mDisplayData[displayId].hasBlitComp;
+ }
+ bool HWComposer::hasLcdComposition(int32_t displayId) const {
+-    if (!isValidDisplay(displayId)) {
+-        ALOGE("getPresentFence failed for invalid display %d", displayId);
++    if (displayId == DisplayDevice::DISPLAY_ID_INVALID) return false;
++    if (!isValidDisplay(displayId)) {
++        ALOGE("hasLcdComposition: invalid display %d", displayId);
+         return false;
+     }
+     return mDisplayData[displayId].haslcdComp;
+--- a/hardware/rockchip/hwcomposer/hwcomposer.cpp
++++ b/hardware/rockchip/hwcomposer/hwcomposer.cpp
+@@ -2487,8 +2487,10 @@
+     }
+     hwc_drm_display_t *hd = &ctx->displays[connector->display()];
+     DrmCrtc *crtc = ctx->drm.GetCrtcFromConnector(connector);
+-    if (connector->state() != DRM_MODE_CONNECTED || !crtc) {
+-      ALOGE("%s: display=%d, connector[%d] is disconnect type=%s",__FUNCTION__,i,
++    const auto connector_state = connector->state();
++    if (connector_state != DRM_MODE_CONNECTED || !crtc) {
++      ALOGE_IF(connector_state != DRM_MODE_DISCONNECTED,
++                "%s: display=%d, connector[%d] unavailable type=%s",__FUNCTION__,i,
+                 connector->display(),ctx->drm.connector_type_str(connector->get_type()));
+       hwc_list_nodraw(display_contents[i]);
+       continue;
+@@ -3191,6 +3193,7 @@
+   std::vector<DrmCompositionDisplayLayersMap> layers_map;
+   std::vector<std::vector<size_t>> layers_indices;
+   std::vector<uint32_t> fail_displays;
++  size_t physical_frames = 0, disconnected_frames = 0;
+   DrmComposition* composition = NULL;
+ 
+   /*
+@@ -3246,7 +3249,10 @@
+ 
+     DrmConnector *c = ctx->drm.GetConnectorFromType(i);
+     size_t num_dc_layers = dc->numHwLayers;
+-    if (!c || c->state() != DRM_MODE_CONNECTED || num_dc_layers==1) {
++    ++physical_frames;
++    const auto state = c ? c->state() : DRM_MODE_UNKNOWNCONNECTION;
++    if (state == DRM_MODE_DISCONNECTED) ++disconnected_frames;
++    if (!c || state != DRM_MODE_CONNECTED || num_dc_layers==1) {
+ 
+       if(c)
+         ALOGD_IF(log_level(DBG_DEBUG),"hwc_set connector is disconnect,type=%s",ctx->drm.connector_type_str(c->get_type()));
+@@ -3568,6 +3574,9 @@
+ 
+   if(layers_map.size() == 0)
+   {
++    // Phase one released the physical buffers and queued any virtual output.
++    if (physical_frames && disconnected_frames == physical_frames && !ret)
++      return 0;
+     ALOGD("%s: layers_map size is 0",__FUNCTION__);
+     goto err;
+   }
+@@ -3965,7 +3974,7 @@
+   uint32_t mm_height = c->mm_height();
+   int w = hd->framebuffer_width;
+   int h = hd->framebuffer_height;
+-  int vrefresh = hd->vrefresh;
++  int vrefresh = c->state() == DRM_MODE_CONNECTED ? hd->vrefresh : 30;
+ 
+   for (int i = 0; attributes[i] != HWC_DISPLAY_NO_ATTRIBUTE; ++i) {
+     switch (attributes[i]) {
+--- a/hardware/rockchip/hwcomposer/vsyncworker.cpp
++++ b/hardware/rockchip/hwcomposer/vsyncworker.cpp
+@@ -144,6 +144,8 @@
+   if (conn && conn->state() == DRM_MODE_CONNECTED) {
+     if (conn->active_mode().v_refresh() > 0.0f)
+       refresh = conn->active_mode().v_refresh();
++  } else {
++    refresh = 30.0f;
+   }
+ 
+   int64_t phased_timestamp = GetPhasedVSync(

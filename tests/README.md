@@ -26,6 +26,7 @@
 | `sh tests/supervisor_usb_ownership_test.sh` | Linux/WSL 下 USB 接管、配置恢复和 configured 时间记录 |
 | `bash tests/run_shared_microphone_hal_test.sh` | 共享麦克风 HAL 主机测试 |
 | `sh tests/vehicle_gnss_install_test.sh` | 隔离文件系统下 GNSS 安装与失败恢复 |
+| `python3 tests/navigation_compat_deploy.py` | Linux/WSL 隔离测试：显示双库安装、重复部署、回退及百度播报设置 |
 
 native 完整列表以 `scripts/test.ps1` 为准，包括 iAP2、NCM、显示、音频、按键、车辆数据和校时。`screenrecord_pipeline_test.sh` 虽沿用旧文件名，检查的是当前 MediaCodec 路径。
 
@@ -38,6 +39,7 @@ shell 的 mDNS 用例需要 root 创建隔离网络，`usb_role_switch_test.sh` 
 - `device/`：USB、NCM、输入、单例与恢复检查。
 - `MusicOnlineCoverProbe.java`：在联网盒子上加载 Music APK，按两首曲目的歌名、歌手和专辑查询，检查能否解码为图片。此项不在本地回归中运行。
 - `carplay_scaled_encoder_probe.c`、`carplay_display_device_probe.c`：编码尺寸与物理切换。
+- `headless_refresh_probe.c`、`headless_refresh_modes.sh`：无外接屏台架上逐档核对六种分辨率的系统周期与应用刷新回调，使用方法见[显示补丁说明](../system-patch/headless-display/README.md)。
 - `scripts/build-vehicle-gnss-probe.ps1`：固定坐标 GNSS 探针，仅在盒子未接车时运行；完成后卸载探针、清除测试位置缓存并恢复 GPS 开关。
 - `BluetoothNetworkDeviceTest`：真实手机共享与 Wi-Fi 切换，可能中断远程 ADB；结束后恢复后台服务。
 - `vehicle_gnss_hal_test.cpp`：GNSS ABI 与生命周期，不与生产 GNSS 同时占用 socket。

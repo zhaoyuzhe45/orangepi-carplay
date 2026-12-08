@@ -10,6 +10,7 @@
 |---|---|
 | bin/iap2d、bin/iap2d-armv7 | 协议与媒体守护进程 |
 | bin/carplay-encoder.jar | MediaCodec 硬件 H.264 编码器 |
+| bin/display/*.so | 匹配固件的 30 Hz HWC 和 SurfaceFlinger，修复无屏投屏合成报错 |
 | bin/gnss/*.so | 当前固件专用标准 GNSS HAL 及同固件接口库 |
 | apk/CarPlayAudio.apk | 音频、定位、应用集成、控制台与播放队列 |
 | bin/shared-microphone、scripts/install-shared-microphone.ps1 | 已验证固件的板载麦克风共享模块、状态探针及专用安装器 |
@@ -32,6 +33,15 @@ $env:ANDROID_ADB_SERVER_PORT = '5038'
 ```
 
 设备需要 root。安装前核对设备身份和回滚副本；首次 init、权限或蓝牙覆盖层变更可能需要重启。安装后同时核对运行中的 APK 与系统副本。新板还需要匹配的内核/resource、NCM 和 USB 角色切换支持。
+
+AArch64 普通部署默认包含两项修正：安装已验证的[无外接屏显示库](../../system-patch/headless-display/README.md)，并将百度地图车机版 22.0.1（1645）的播报设为默认通道，避免 `Bad stream type 20`。只更改三个音频偏好；已经正确时不会停止地图。需要修正时会先退出百度，下次打开生效。未安装或版本不匹配则跳过百度；清除应用数据后可重新执行部署。首次写显示库需断开车机及外接屏，文件重启后保留。CarPlay 独立导航音频的协商和路由保持原配置。
+
+在交付包目录可单独执行以下命令；`Check` 不写系统库或应用数据，`RollbackDisplay` 恢复安装前的两库，下次开机加载。百度音频通道可在地图播报设置中自行选择。
+
+```powershell
+.\scripts\install-navigation-compat.ps1 -Device '<ADB地址:端口>' -AdbPort 5038 -Mode Check
+.\scripts\install-navigation-compat.ps1 -Device '<ADB地址:端口>' -AdbPort 5038 -Mode RollbackDisplay
+```
 
 当前固件原本没有 gps 提供器。新板部署时在上面的命令添加 `-InstallVehicleGnss`，安装标准 GNSS HAL 与 manifest 条目，再重启一次。已部署 Audio 的设备也可单独运行 `scripts/install-vehicle-gnss.ps1 -Device '<ADB地址:端口>' -AdbPort 5038`；`-CheckOnly` 仅检查。安装器核对 Android 版本、系统接口库、active/system APK 和已有 HAL，保留备份并拒绝未知实现；目前仅支持已验证的 Permissive 固件，不改 SELinux 策略。
 
@@ -81,7 +91,7 @@ $d = '<ADB地址:端口>'
 
 ## 物理显示与开机缓存
 
-预设为 `800x480`、`1024x480`、`1280x600`、`1280x720`、`1920x900`、`1920x1080`，均为 60 Hz，density 范围 120–480。其它有效尺寸选择最近预设，再将完整源画面缩放编码成接收端尺寸；奇数宽高向下取偶。编码填充和 SPS 裁剪用于尺寸对齐。
+预设为 `800x480`、`1024x480`、`1280x600`、`1280x720`、`1920x900`、`1920x1080`，density 范围 120–480。配置和缓存保留原厂 `@60` 标识；安装[无外接屏 30 Hz 补丁](../../system-patch/headless-display/README.md)后，USB 投屏时 Android 实际以 30 Hz 刷新。其它有效尺寸选择最近预设，再将完整源画面缩放编码成接收端尺寸；奇数宽高向下取偶。编码填充和 SPS 裁剪用于尺寸对齐。
 
 需要切换物理模式时先结束握手并释放媒体，通过有锁、有期限、读回及回滚的准备流程切换，再重连。首个真实关键帧成功发送后才核验并原子保存 `/cache/carplay/display-profile.conf`。仅准备完成或收到 RECORD 不写成功缓存。
 
